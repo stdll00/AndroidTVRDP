@@ -7,7 +7,7 @@ log_tags=(RdpFrameTiming:I)
 if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-avc-* ]]; then
     package=com.stdll00.androidtvrdp.avc
     variants=(gfx avc420)
-    log_tags+=(com.freerdp.channels.rdpgfx.client:D com.freerdp.codec:D)
+    log_tags+=(RdpCodec:I)
 fi
 activity="$package/com.stdll00.androidtvrdp.TvActivity"
 container=tv-rdp-bench
@@ -86,12 +86,11 @@ for variant in "${variants[@]}"; do
 
     if [[ "$variant" == gfx || "$variant" == avc420 ]]; then
         if [[ "$variant" == avc420 ]]; then
-            if ! grep -m 1 -F 'Got GFX RDPGFX_CODECID_AVC420' "$log"; then
-                echo 'Shadow did not send AVC420. This run cannot measure AVC420 latency.'
+            if ! grep -m 1 -Fx 'AVC420 decoded with MediaCodec' "$log"; then
+                echo 'No AVC420 picture from MediaCodec was verified. This run cannot measure AVC420 latency.'
                 exit 1
             fi
-            grep -m 1 -F 'MediaCodec using video/avc codec' "$log"
-        elif grep -q -F 'Got GFX RDPGFX_CODECID_AVC420' "$log"; then
+        elif grep -q -F 'AVC420 decoded with ' "$log"; then
             echo 'The graphics baseline unexpectedly received AVC420.'
             exit 1
         fi

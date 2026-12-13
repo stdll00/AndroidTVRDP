@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -452,7 +453,12 @@ public final class TvActivity extends Activity {
         overlay.setPadding(dp(26), dp(18), dp(26), dp(18));
         overlay.setBackgroundColor(0xff111a29);
         overlay.addView(text("Session controls", 22));
-        overlay.addView(text(desktop.summary(), 14));
+        String summary = desktop.summary();
+        if (BuildConfig.AVC_PREVIEW && request.profile.avc420) {
+            String decoder = request.avcDecoder;
+            summary += decoder == null ? "\nAVC420 requested" : "\nAVC420 · " + decoder;
+        }
+        overlay.addView(text(summary, 14));
         button(overlay, "Resume", this::resumeDesktop).requestFocus();
         button(overlay, "Send Escape", () -> keys.tap(0x1B));
         button(overlay, "Send Enter", () -> keys.tap(0x0D));
@@ -567,6 +573,7 @@ public final class TvActivity extends Activity {
         private volatile boolean cancelled;
         private volatile String accepted;
         private volatile String reason;
+        private volatile String avcDecoder;
         private volatile CountDownLatch trustDecision;
         private AlertDialog trustDialog;
 
@@ -584,9 +591,7 @@ public final class TvActivity extends Activity {
                 profile.tlsOnly ? "/sec:tls" : "/sec:nla", profile.quality ? "/size:1920x1080" : "/size:1280x720",
                 "/network:lan", useAvc420 ? "/gfx:AVC420" : "/gfx", "-themes", "-wallpaper", "-menu-anims", "-clipboard",
                 "-auto-reconnect", "/log-level:WARN"));
-            if (BuildConfig.AVC_PREVIEW && benchmarkFrames) {
-                options.add("/log-filters:com.freerdp.channels.rdpgfx.client:DEBUG,com.freerdp.codec:DEBUG");
-            } else if (useAvc420) {
+            if (useAvc420 && !benchmarkFrames) {
                 options.add("/log-filters:com.freerdp.codec:DEBUG");
             }
             if (profile.sound) {
@@ -692,6 +697,13 @@ public final class TvActivity extends Activity {
         @Override
         public void damage(long handle, int x, int y, int w, int h) {
             desktop.update(handle, x, y, w, h);
+            if (BuildConfig.AVC_PREVIEW && avcDecoder == null) {
+                String decoder = LibFreeRDP.avc420Decoder(handle);
+                if (decoder != null) {
+                    avcDecoder = decoder;
+                    Log.i("RdpCodec", "AVC420 decoded with " + decoder);
+                }
+            }
         }
 
         @Override
