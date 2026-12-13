@@ -3,6 +3,7 @@ package com.stdll00.androidtvrdp;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -372,7 +373,9 @@ public final class TvActivity extends Activity {
         swallowGestureRelease = false;
         LinearLayout list = page("Connecting to " + current.profile.label);
         button(list, "Cancel", this::closeConnection).requestFocus();
-        desktop = new DesktopView(this);
+        boolean benchmarkFrames = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                && getIntent().getBooleanExtra("rdp_benchmark_frames", false);
+        desktop = new DesktopView(this, benchmarkFrames);
         try {
             if (current.camera && !LibFreeRDP.supportsCamera()) {
                 current.camera = false;
@@ -455,8 +458,14 @@ public final class TvActivity extends Activity {
                 }
                 swallowGestureRelease = false;
             }
-            if (overlay == null && desktop.hasFocus() && keys.event(event, request.profile.holdSelect)) {
-                return true;
+            if (overlay == null && desktop.hasFocus()) {
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT && event.getAction() == KeyEvent.ACTION_DOWN
+                        && event.getRepeatCount() == 0) {
+                    desktop.benchmarkRightPress();
+                }
+                if (keys.event(event, request.profile.holdSelect)) {
+                    return true;
+                }
             }
         }
         return super.dispatchKeyEvent(event);

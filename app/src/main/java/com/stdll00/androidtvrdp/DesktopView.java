@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.util.Log;
 import android.view.View;
 
 import com.freerdp.freerdpcore.services.LibFreeRDP;
@@ -14,16 +15,26 @@ final class DesktopView extends View {
     private final Object frames = new Object();
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Rect destination = new Rect();
+    private final boolean benchmarkFrames;
     private Bitmap bitmap;
     private boolean dirty;
     private long lastFrame;
     private int presented;
+    private int benchmarkColor = -1;
+    private long benchmarkPress;
 
-    DesktopView(Context context) {
+    DesktopView(Context context, boolean benchmarkFrames) {
         super(context);
+        this.benchmarkFrames = benchmarkFrames;
         setFocusable(true);
         setFocusableInTouchMode(true);
         setBackgroundColor(Color.BLACK);
+    }
+
+    void benchmarkRightPress() {
+        if (benchmarkFrames && benchmarkColor >= 0) {
+            benchmarkPress = System.nanoTime();
+        }
     }
 
     void resize(int width, int height) {
@@ -70,10 +81,36 @@ final class DesktopView extends View {
             canvas.drawBitmap(bitmap, null, destination, paint);
             if (dirty) {
                 lastFrame = System.nanoTime();
+                if (benchmarkFrames) {
+                    recordBenchmarkFrame(lastFrame);
+                }
                 presented++;
                 dirty = false;
             }
         }
+    }
+
+    private void recordBenchmarkFrame(long drawnAt) {
+        int pixel = bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2);
+        int red = Color.red(pixel);
+        int green = Color.green(pixel);
+        int blue = Color.blue(pixel);
+        int color = -1;
+        if (red >= 128 && red - Math.max(green, blue) >= 80) {
+            color = 0;
+        } else if (green >= 128 && green - Math.max(red, blue) >= 80) {
+            color = 1;
+        } else if (blue >= 128 && blue - Math.max(red, green) >= 80) {
+            color = 2;
+        }
+        if (color < 0) {
+            return;
+        }
+        if (benchmarkPress != 0 && color == (benchmarkColor + 1) % 3) {
+            Log.i("RdpFrameTiming", "draw_ns=" + (drawnAt - benchmarkPress));
+            benchmarkPress = 0;
+        }
+        benchmarkColor = color;
     }
 
     String summary() {

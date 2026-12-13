@@ -47,7 +47,10 @@ ET.SubElement(prefs, "string", {"name": "profile-benchmark"}).text = json.dumps(
 sys.stdout.buffer.write(ET.tostring(prefs, encoding="utf-8", xml_declaration=True))
 PY
 
-adb shell am start -W -n "$activity"
+adb logcat -v raw -s RdpFrameTiming:I > "$REPORT/app-draw.log" &
+draw_logger=$!
+trap 'kill "$draw_logger" 2>/dev/null || true' EXIT
+adb shell am start -W -n "$activity" --ez rdp_benchmark_frames true
 adb shell input keyevent 23
 sleep 1
 adb shell input keyevent 23
@@ -58,6 +61,27 @@ python3 tools/rdp-lab/measure.py --serial "$ANDROID_SERIAL" --taps 30 --warmup 5
 docker logs "$container" > "$REPORT/server.log" 2>&1
 [[ "$(grep -c '^down Right ' "$REPORT/server.log")" == 35 ]]
 [[ "$(grep -c '^up Right$' "$REPORT/server.log")" == 35 ]]
+for attempt in {1..20}; do
+    if [[ "$(grep -c '^draw_ns=' "$REPORT/app-draw.log")" == 35 ]]; then
+        break
+    fi
+    sleep 0.25
+done
+python3 - "$REPORT/app-draw.log" <<'PY' | tee "$REPORT/app-timings.txt"
+import re
+import statistics
+import sys
+from pathlib import Path
+
+samples = [int(ns) / 1e6 for ns in re.findall(r"^draw_ns=(\d+)$", Path(sys.argv[1]).read_text(), re.M)]
+if len(samples) != 35:
+    raise SystemExit(f"Expected 35 key-to-draw samples, got {len(samples)}")
+samples = samples[5:]
+for index, ms in enumerate(samples, 1):
+    print(f"{index}\t{ms:.1f} ms")
+print(f"Key dispatch to draw, n={len(samples)} median={statistics.median(samples):.1f} ms "
+      f"p95={sorted(samples)[28]:.1f} ms")
+PY
 
 {
     echo '### Android 9 TV loopback RDP, 720p'
@@ -65,5 +89,7 @@ docker logs "$container" > "$REPORT/server.log" 2>&1
     echo 'Five warm-up taps and 30 measured taps. Audio and capture were disabled.'
     echo 'Time includes ADB injection, screen capture and host-side detection.'
     echo
-    tail -3 "$REPORT/timings.txt"
+    tail -2 "$REPORT/timings.txt"
+    echo
+    tail -1 "$REPORT/app-timings.txt"
 } >> "$GITHUB_STEP_SUMMARY"
