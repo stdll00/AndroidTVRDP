@@ -23,10 +23,20 @@ if [[ -z "$release" ]]; then
     gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false \
         --title "Android TV RDP · master #$GITHUB_RUN_NUMBER" \
         --notes "Android 9+ · 32-bit and 64-bit ARM. Install the universal APK over the previous unified test build to keep saved connections. [Source](https://github.com/$GH_REPO/commit/$GITHUB_SHA) · [CI](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
-    release="$(lookup_release)"
+    # GitHub may briefly omit a newly created draft from the releases list.
+    for delay in 1 2 4 8 16; do
+        sleep "$delay"
+        release="$(lookup_release)"
+        if [[ -n "$release" ]]; then
+            break
+        fi
+    done
 fi
 IFS=$'\t' read -r id draft target prerelease <<< "$release"
-[[ "$id" =~ ^[0-9]+$ && "$target" == "$GITHUB_SHA" && "$prerelease" == true ]]
+if [[ ! "$id" =~ ^[0-9]+$ || "$target" != "$GITHUB_SHA" || "$prerelease" != true ]]; then
+    echo "No matching prerelease for $tag at $GITHUB_SHA. Refusing to publish." >&2
+    exit 1
+fi
 if [[ "$draft" == true ]]; then
     gh release upload "$tag" --clobber "${assets[@]}"
 fi
