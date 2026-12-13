@@ -18,7 +18,7 @@ During a session, hold Back (or Select if configured) and choose **Show latency 
 
 ## Build and test
 
-Use JDK 17 and install Android SDK Platform 35, Build Tools 35.0.0, NDK 29.0.13113456 and CMake 4.1.2. The native build also uses Git, Perl, Make and pkg-config.
+Use JDK 17 and install Android SDK Platform 35, Build Tools 35.0.0, NDK 29.0.13113456 and CMake 4.1.2. The native build also uses Git, GNU patch, Perl, Make and pkg-config.
 
 ```sh
 git submodule update --init --recursive

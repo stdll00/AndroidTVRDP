@@ -1,0 +1,43 @@
+--- a/android_freerdp.c
++++ b/android_freerdp.c
+@@ -676,19 +676,21 @@ static int android_freerdp_run(freerdp* instance)
+-		if (!freerdp_check_event_handles(context))
+-		{
+-			if (!client_auto_reconnect(instance))
+-			{
+-				WLog_ERR(TAG, "Failed to check FreeRDP file descriptor");
+-				status = GetLastError();
+-				break;
+-			}
+-		}
+-
+-		if (freerdp_shall_disconnect_context(instance->context))
+-			break;
+-
+-		if (android_check_handle(instance) != TRUE)
+-		{
+-			WLog_ERR(TAG, "Failed to check android file descriptor");
+-			status = GetLastError();
+-			break;
+-		}
++		/* Send queued TV keys before processing incoming graphics on this wake.
++		 * Keep input and transport work on the same FreeRDP thread. */
++		if (freerdp_shall_disconnect_context(instance->context))
++			break;
++
++		if (android_check_handle(instance) != TRUE)
++		{
++			WLog_ERR(TAG, "Failed to check android file descriptor");
++			status = GetLastError();
++			break;
++		}
++
++		if (!freerdp_check_event_handles(context))
++		{
++			if (!client_auto_reconnect(instance))
++			{
++				WLog_ERR(TAG, "Failed to check FreeRDP file descriptor");
++				status = GetLastError();
++				break;
++			}
++		}

@@ -35,3 +35,7 @@ Push a fresh `rdp-bench-*` tag at the revision to test, or rerun an existing Git
 
 - **Host input to capture** measures from the start of the ADB command to detection of the new color in the Android screenshot. It includes ADB command startup and screen capture.
 - **App key dispatch to draw** measures from the Right key handler to the draw call for the matching decoded frame. The workflow enables these timestamps in the debug APK. The first interval ends at the FreeRDP graphics callback containing the new center color. It includes server processing, transport and decoding. The next covers locking and copying that update into the bitmap. The final interval includes scheduling and drawing. Display composition and panel response remain outside these timings. Compare the complete interval directly because percentiles of individual stages do not add up to the percentile of the total.
+
+### Android event loop experiment
+
+Push an `rdp-bench-input-*` tag to compare optimized APKs with the upstream and patched JNI bridges. The runner checks that their bridge binaries differ and runs upstream, patched, patched, upstream to reduce warm-up bias. Each pass starts a new app process, waits for a colored screen, sends five warm-up taps and measures 30 more without screenshot polling. A moving marker outside the center probe requests background updates every 33 ms. The actual desktop update rate depends on the server. The summary includes both passes and the pooled 60 samples per build. The server must receive all 140 presses and releases.
