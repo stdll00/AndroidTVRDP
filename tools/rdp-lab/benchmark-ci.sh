@@ -2,6 +2,13 @@
 set -euo pipefail
 
 package=com.stdll00.androidtvrdp.debug
+variants=(baseline optimized)
+log_tags=(RdpFrameTiming:I)
+if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-avc-* ]]; then
+    package=com.stdll00.androidtvrdp.avc
+    variants=(gfx avc420)
+    log_tags+=(com.freerdp.channels.rdpgfx.client:D com.freerdp.codec:D)
+fi
 activity="$package/com.stdll00.androidtvrdp.TvActivity"
 container=tv-rdp-bench
 adb shell input keyevent 224
@@ -23,9 +30,9 @@ pin="$(printf '%s' "${fingerprint#*=}" | tr -d ':' | tr '[:upper:]' '[:lower:]')
 [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
 
 adb reverse tcp:3390 tcp:3390
-adb install "$RUNNER_TEMP/baseline.apk"
-adb shell run-as "$package" mkdir -p shared_prefs
-python3 - "$pin" <<'PY' | adb shell "run-as $package sh -c 'cat > shared_prefs/profiles.xml'"
+write_profile() {
+    adb shell run-as "$package" mkdir -p shared_prefs
+    python3 - "$pin" "$1" <<'PY' | adb shell "run-as $package sh -c 'cat > shared_prefs/profiles.xml'"
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -38,6 +45,7 @@ profile = {
     "domain": "",
     "pin": sys.argv[1],
     "quality": False,
+    "avc420": sys.argv[2] == "avc420",
     "sound": False,
     "holdSelect": False,
     "tlsOnly": True,
@@ -47,21 +55,24 @@ ET.SubElement(prefs, "string", {"name": "profile-benchmark"}).text = json.dumps(
 ET.SubElement(prefs, "string", {"name": "startup-profile"}).text = "benchmark"
 sys.stdout.buffer.write(ET.tostring(prefs, encoding="utf-8", xml_declaration=True))
 PY
+}
 
 echo '### Android 9 TV loopback RDP, 720p, audio and capture devices off' >> "$GITHUB_STEP_SUMMARY"
 expected=0
-for variant in baseline optimized; do
-    if [[ "$variant" == optimized ]]; then
-        adb shell am force-stop "$package"
-        adb install -r "$RUNNER_TEMP/optimized.apk"
-    fi
+for variant in "${variants[@]}"; do
+    adb shell am force-stop "$package"
+    case "$variant" in
+        gfx) adb install "$RUNNER_TEMP/avc.apk" ;;
+        baseline|optimized) adb install -r "$RUNNER_TEMP/$variant.apk" ;;
+    esac
+    write_profile "$variant"
     log="$REPORT/$variant.log"
     adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER \
         -n "$activity" --ez rdp_benchmark_frames true
     # Android 9 can retain buffered entries from the previous process after logcat -c.
     pid="$(adb shell pidof "$package" | tr -d '\r')"
     [[ "$pid" =~ ^[0-9]+$ ]]
-    adb logcat --pid="$pid" -v raw -s RdpFrameTiming:I > "$log" &
+    adb logcat --pid="$pid" -v raw -s "${log_tags[@]}" > "$log" &
     draw_logger=$!
     trap 'kill "$draw_logger" 2>/dev/null || true' EXIT
 
@@ -70,7 +81,21 @@ for variant in baseline optimized; do
     python3 tools/rdp-lab/measure.py "${args[@]}" | tee "$REPORT/$variant-capture.txt"
     python3 tools/rdp-lab/measure.py "${args[@]}" --draw-log "$log"
     kill "$draw_logger" || true
+    wait "$draw_logger" || true
     trap - EXIT
+
+    if [[ "$variant" == gfx || "$variant" == avc420 ]]; then
+        if [[ "$variant" == avc420 ]]; then
+            if ! grep -m 1 -F 'Got GFX RDPGFX_CODECID_AVC420' "$log"; then
+                echo 'Shadow did not send AVC420. This run cannot measure AVC420 latency.'
+                exit 1
+            fi
+            grep -m 1 -F 'MediaCodec using video/avc codec' "$log"
+        elif grep -q -F 'Got GFX RDPGFX_CODECID_AVC420' "$log"; then
+            echo 'The graphics baseline unexpectedly received AVC420.'
+            exit 1
+        fi
+    fi
 
     expected=$((expected + 70))
     docker logs "$container" > "$REPORT/server.log" 2>&1

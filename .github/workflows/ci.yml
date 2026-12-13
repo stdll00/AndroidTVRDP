@@ -103,3 +103,23 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Build and verify the AVC420 preview APK
+        if: github.event_name == 'pull_request' && github.head_ref == 'perf/avc420-mediacodec'
+        run: |
+          ./gradlew --no-daemon -PandroidTvRdpAvcPreview=true :app:lintDebug :app:assembleDebug
+          mkdir -p avc-preview
+          apk=avc-preview/AndroidTVRDP-AVC420-preview-universal.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          python3 tools/check-apk.py "$apk" "$ANDROID_HOME/ndk/29.0.13113456"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 28 "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > avc-preview/badging.txt
+          grep -F "package: name='com.stdll00.androidtvrdp.avc'" avc-preview/badging.txt
+          grep -Fx "sdkVersion:'28'" avc-preview/badging.txt
+          (cd avc-preview && sha256sum ./*.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name == 'pull_request' && github.head_ref == 'perf/avc420-mediacodec'
+        with:
+          name: avc420-preview-apk
+          path: avc-preview/
+          if-no-files-found: error
+          retention-days: 30

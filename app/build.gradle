@@ -3,6 +3,7 @@ plugins {
 }
 
 def debugAbis = providers.gradleProperty('androidTvRdpDebugAbis')
+def avcPreview = providers.gradleProperty('androidTvRdpAvcPreview').getOrElse('false').toBoolean()
 
 android {
     namespace 'com.stdll00.androidtvrdp'
@@ -12,6 +13,8 @@ android {
 
     defaultConfig {
         applicationId 'com.stdll00.androidtvrdp'
+        buildConfigField 'boolean', 'AVC_PREVIEW', 'false'
+        manifestPlaceholders = [appLabel: 'Android TV RDP']
         minSdk 28
         targetSdk 35
         versionCode 1
@@ -23,11 +26,18 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix '.debug'
-            if (providers.gradleProperty('optimizeDebugFreeRdp').getOrElse('true').toBoolean()) {
-                externalNativeBuild {
-                    cmake {
+            applicationIdSuffix avcPreview ? '.avc' : '.debug'
+            if (avcPreview) {
+                buildConfigField 'boolean', 'AVC_PREVIEW', 'true'
+                manifestPlaceholders = [appLabel: 'Android TV RDP (AVC Preview)']
+            }
+            externalNativeBuild {
+                cmake {
+                    if (providers.gradleProperty('optimizeDebugFreeRdp').getOrElse('true').toBoolean()) {
                         arguments '-DOPTIMIZE_DEBUG_FREERDP=ON'
+                    }
+                    if (avcPreview) {
+                        arguments '-DWITH_MEDIACODEC=ON'
                     }
                 }
             }
@@ -41,6 +51,10 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -48,8 +62,8 @@ android {
 }
 
 androidComponents {
-    // Emulator overrides must never change the ABIs of a release APK.
+    // Keep emulator overrides and experimental AVC builds out of release APKs.
     beforeVariants(selector().withBuildType('release')) { variant ->
-        variant.enable = !debugAbis.isPresent()
+        variant.enable = !debugAbis.isPresent() && !avcPreview
     }
 }
