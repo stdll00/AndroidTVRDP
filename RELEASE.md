@@ -1,6 +1,6 @@
 # APK delivery plan
 
-The repository has [CI](.github/workflows/ci.yml) and an [APK release workflow](.github/workflows/release.yml). The Android project and production signing configuration are pending. Publishing a release makes its assets publicly downloadable from [GitHub Releases](https://github.com/stdll00/AndroidTVRDP/releases).
+The repository has [CI](.github/workflows/ci.yml), an Android Gradle project, and an [APK release workflow](.github/workflows/release.yml). Production signing and device qualification are pending. Publishing a release makes its assets publicly downloadable from [GitHub Releases](https://github.com/stdll00/AndroidTVRDP/releases).
 
 ## Implementation milestones
 
@@ -33,7 +33,7 @@ Commit and push each reviewed increment with its tests and update the evidence t
 
 ### Connect the Android project
 
-Use a root Gradle wrapper and an `:app` module. Commit the wrapper distribution checksum and `gradle/verification-metadata.xml`. Pin the SDK, NDK and CMake in the project. The workflows use JDK 17. Use the `androidTvRdpVersionName` Gradle property for the release version name and a reviewed, increasing version code in source. Produce one unsigned release APK at `app/build/outputs/apk/release/app-release-unsigned.apk`. Add API 28 runtime smoke tests when the client can launch.
+The root Gradle wrapper and `:app` module pin the SDK, NDK and CMake. The workflows use JDK 17. The `androidTvRdpVersionName` Gradle property sets the release version name. Review each version code increase in source. The expected unsigned APK is `app/build/outputs/apk/release/app-release-unsigned.apk`. Run the [API 28 local smoke test](tools/rdp-lab/README.md) and qualify the actual release APK on both devices.
 
 ### Set up the first candidate
 

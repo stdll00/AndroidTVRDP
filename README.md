@@ -1,8 +1,8 @@
 # AndroidTVRDP
 
-A proposed [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) client for playing Windows games with a TV remote. The priority devices are the Aladdin X2 Plus on Android 9 and the third-generation Fire TV Cube.
+A [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) client for playing Windows games with a TV remote. The priority devices are the Aladdin X2 Plus on Android 9 and the third-generation Fire TV Cube.
 
-**Design stage.** There is no installable APK yet. Device compatibility, capture support and latency are unverified.
+**Development build.** The app targets Android 9 (API 28) and includes a TV profile editor, certificate verification, password storage and remote input. The signed release requires qualification on both target devices.
 
 - [Product specification](SPEC.md) covers remote-only setup, saved credentials, gameplay, sound, camera and microphone acceptance tests.
 - [Technical design](DESIGN.md) maps the TV UI to FreeRDP, explains the API 28 compatibility work and defines input, security and media behavior.
@@ -10,4 +10,15 @@ A proposed [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) client for 
 
 In the proposed default layout, the D-pad sends arrow keys, Select sends Enter, a short Back sends Escape and holding Back opens local session controls. Games must accept keyboard input and run inside a Windows RDP session.
 
-The first engineering milestone is an API 28 connection test on both ARM ABIs. The reviewed upstream Android project defaults to API 29.
+## Build and test
+
+Use JDK 17 and install Android SDK Platform 35, Build Tools 35.0.0, NDK 29.0.13113456 and CMake 4.1.2. The native build also uses Git, Perl, Make and pkg-config.
+
+```sh
+git submodule update --init --recursive
+./gradlew :app:assembleDebug
+```
+
+The default debug APK contains both ARM ABIs. For an Android 9 TV x86 emulator, build with `-PandroidTvRdpDebugAbis=x86`. See the [local RDP lab](tools/rdp-lab/README.md) for a repeatable connection test and a latency measurement.
+
+The initial Android build uses the FreeRDP graphics pipeline and bitmap rendering. Camera and microphone requests require consent and available Android devices. Actual redirection, graphics performance, system IME behavior and remote events need testing on the target TVs.

@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+}
+
+def debugAbis = providers.gradleProperty('androidTvRdpDebugAbis')
+
+android {
+    namespace 'com.stdll00.androidtvrdp'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    ndkVersion '29.0.13113456'
+
+    defaultConfig {
+        applicationId 'com.stdll00.androidtvrdp'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName providers.gradleProperty('androidTvRdpVersionName').getOrElse('0.1.0-dev')
+        ndk {
+            abiFilters.addAll(debugAbis.getOrElse('arm64-v8a,armeabi-v7a').split(','))
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '4.1.2'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    // Emulator overrides must never change the ABIs of a release APK.
+    beforeVariants(selector().withBuildType('release')) { variant ->
+        variant.enable = !debugAbis.isPresent()
+    }
+}
