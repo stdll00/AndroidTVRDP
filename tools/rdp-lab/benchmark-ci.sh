@@ -5,11 +5,16 @@ package=com.stdll00.androidtvrdp.debug
 variants=(baseline optimized)
 log_tags=(RdpFrameTiming:I)
 motion=0
+show_latency=0
 if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-avc-* ]]; then
     package=com.stdll00.androidtvrdp.avc
     variants=(gfx avc420)
     motion=1
     log_tags+=(RdpCodec:I)
+fi
+if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-avc-hud-* ]]; then
+    variants=(gfx)
+    show_latency=1
 fi
 activity="$package/com.stdll00.androidtvrdp.TvActivity"
 container=tv-rdp-bench
@@ -34,7 +39,7 @@ pin="$(printf '%s' "${fingerprint#*=}" | tr -d ':' | tr '[:upper:]' '[:lower:]')
 adb reverse tcp:3390 tcp:3390
 write_profile() {
     adb shell run-as "$package" mkdir -p shared_prefs
-    python3 - "$pin" "$1" <<'PY' | adb shell "run-as $package sh -c 'cat > shared_prefs/profiles.xml'"
+    python3 - "$pin" "$1" "$show_latency" <<'PY' | adb shell "run-as $package sh -c 'cat > shared_prefs/profiles.xml'"
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -49,6 +54,7 @@ profile = {
     "quality": False,
     "avc420": sys.argv[2] == "avc420",
     "sound": False,
+    "showLatency": sys.argv[3] == "1",
     "holdSelect": False,
     "tlsOnly": True,
 }
@@ -82,6 +88,19 @@ for variant in "${variants[@]}"; do
     args=(--serial "$ANDROID_SERIAL" --taps 30 --warmup 5 --ready-timeout 40)
     python3 tools/rdp-lab/measure.py "${args[@]}" | tee "$REPORT/$variant-capture.txt"
     python3 tools/rdp-lab/measure.py "${args[@]}" --draw-log "$log"
+    if (( show_latency )); then
+        adb shell uiautomator dump /sdcard/rdp-hud.xml
+        adb shell cat /sdcard/rdp-hud.xml > "$REPORT/latency-hud.xml"
+        python3 - "$REPORT/latency-hud.xml" <<'PYTEST'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+texts = [node.get("text", "") for node in ET.parse(sys.argv[1]).iter("node")]
+assert any(re.fullmatch(r"RDP RTT (—|\d+ ms(?: \(\d+ s ago\))?)\s+·\s+\d+ updates/s", text)
+           for text in texts), texts
+PYTEST
+    fi
     kill "$draw_logger" || true
     wait "$draw_logger" || true
     trap - EXIT
