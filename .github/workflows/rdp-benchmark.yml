@@ -1,0 +1,79 @@
+name: Android TV RDP latency
+
+on:
+  push:
+    tags: ['rdp-bench-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_SERIAL: emulator-5556
+      REPORT: ${{ github.workspace }}/benchmark-output
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Enable KVM on this runner
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          mkdir -p "$REPORT"
+      - name: Install Android 9 TV and build tools
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 \
+            'platform-tools' 'emulator' 'system-images;android-28;android-tv;x86' \
+            'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.13113456' 'cmake;4.1.2'
+      - name: Build the x86 debug APK and local RDP server
+        run: |
+          ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 :app:assembleDebug
+          docker build -t androidtvrdp-lab tools/rdp-lab
+      - name: Start the KVM-accelerated Android TV emulator
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          printf 'no\n' | "$sdk/avdmanager" create avd --name rdp-bench \
+            --package 'system-images;android-28;android-tv;x86' --device tv_1080p
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          "$ANDROID_HOME/emulator/emulator" -avd rdp-bench -accel on -gpu swiftshader \
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -cores 2 -memory 2048 -port 5556 > "$REPORT/emulator.log" 2>&1 &
+          timeout 300 bash -c '
+            adb="$ANDROID_HOME/platform-tools/adb"
+            "$adb" wait-for-device
+            until [[ "$("$adb" shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done
+          '
+      - name: Open the loopback RDP session and measure 30 inputs
+        run: |
+          bash tools/rdp-lab/benchmark-ci.sh
+      - name: Gather diagnostics
+        if: always()
+        run: |
+          mkdir -p "$REPORT"
+          docker logs tv-rdp-bench > "$REPORT/server.log" 2>&1 || true
+          if command -v adb >/dev/null && adb get-state 2>/dev/null; then
+            timeout 10 adb logcat -d -t 500 > "$REPORT/android.log" || true
+            timeout 10 adb exec-out screencap -p > "$REPORT/screen.png" || true
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: rdp-benchmark-report
+          path: ${{ env.REPORT }}
+          retention-days: 7
