@@ -43,3 +43,10 @@ The debug preview has its own launcher entry, **Android TV RDP (AVC Preview)**, 
 Build locally with `./gradlew -PandroidTvRdpAvcPreview=true :app:assembleDebug` or download the ARM preview from the PR's CI run. The same APK supports armeabi-v7a and arm64-v8a and requires Android 9 or later.
 
 An `rdp-bench-avc-*` tag runs both profile settings on the same Android 9 x86 emulator with a moving marker and periodic full-desktop updates that preserve the measured hue. The loopback server is FreeRDP Shadow. FreeRDP decoder statistics verify that the AVC pass decoded an AVC420 picture through MediaCodec. The baseline pass checks that no AVC420 picture was decoded. Each setting runs 30 measured taps with concurrent screenshots and 30 with only draw logging. Treat these numbers as emulator results. Test the decoder and display latency on each TV with a Windows host.
+
+
+### In-session latency display
+
+Hold Back, or hold Select if configured, and choose **Show latency display**. The choice is saved per connection. Use **Hide latency display** to turn it off. **RDP RTT** is the latest round-trip time reported by the server. A dash means the server has sent no reading. An older reading shows its age. **Updates/s** counts desktop updates drawn by the Android app, so it can reach zero on a static screen. These values do not measure button-to-screen delay.
+
+An `rdp-bench-avc-hud-*` tag enables the display on the GFX test profile and checks the HUD text in the connected Android 9 emulator.

@@ -13,6 +13,7 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Log;
@@ -63,6 +64,7 @@ public final class TvActivity extends Activity {
     private DesktopView desktop;
     private FrameLayout sessionView;
     private LinearLayout overlay;
+    private LatencyHud latencyHud;
     private boolean playing;
     private boolean editing;
     private boolean swallowGestureRelease;
@@ -435,6 +437,10 @@ public final class TvActivity extends Activity {
             badge.setMargins(0, dp(18), dp(18), 0);
             sessionView.addView(capture, badge);
         }
+        latencyHud = null;
+        if (request.profile.showLatency) {
+            showLatencyHud();
+        }
         setContentView(sessionView);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -459,14 +465,86 @@ public final class TvActivity extends Activity {
             summary += decoder == null ? "\nAVC420 requested" : "\nAVC420 · " + decoder;
         }
         overlay.addView(text(summary, 14));
-        button(overlay, "Resume", this::resumeDesktop).requestFocus();
+        Button resume = button(overlay, "Resume", this::resumeDesktop);
+        button(overlay, request.profile.showLatency ? "Hide latency display" : "Show latency display",
+                this::toggleLatencyHud);
         button(overlay, "Send Escape", () -> keys.tap(0x1B));
         button(overlay, "Send Enter", () -> keys.tap(0x0D));
         button(overlay, request.camera || request.mic
             ? "Stop capture and disconnect" : "Disconnect", this::closeConnection);
         FrameLayout.LayoutParams panel = new FrameLayout.LayoutParams(dp(400), -2, Gravity.CENTER);
         sessionView.addView(overlay, panel);
-        overlay.getChildAt(2).requestFocus();
+        resume.requestFocus();
+    }
+
+    private void toggleLatencyHud() {
+        request.profile.showLatency = !request.profile.showLatency;
+        profiles.save(request.profile);
+        if (request.profile.showLatency) {
+            showLatencyHud();
+        } else {
+            sessionView.removeView(latencyHud);
+            latencyHud = null;
+        }
+        resumeDesktop();
+    }
+
+    private void showLatencyHud() {
+        latencyHud = new LatencyHud(request, desktop);
+        latencyHud.setTextSize(14);
+        latencyHud.setTextColor(Color.WHITE);
+        latencyHud.setBackgroundColor(0xdc111a29);
+        latencyHud.setPadding(dp(8), dp(4), dp(8), dp(4));
+        FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+        badge.setMargins(dp(18), dp(18), dp(18), 0);
+        sessionView.addView(latencyHud, overlay == null ? sessionView.getChildCount()
+                : sessionView.indexOfChild(overlay), badge);
+    }
+
+    private record RttSample(long millis, long receivedAt) {}
+
+    private final class LatencyHud extends TextView {
+        private final Request owner;
+        private final DesktopView view;
+        private long lastRefresh;
+        private int lastUpdates;
+        private final Runnable refresh = this::refreshNumbers;
+
+        LatencyHud(Request owner, DesktopView view) {
+            super(TvActivity.this);
+            this.owner = owner;
+            this.view = view;
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            lastRefresh = SystemClock.elapsedRealtime();
+            lastUpdates = view.drawnUpdates();
+            setText("RDP RTT —   ·   — updates/s");
+            postDelayed(refresh, 1000);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            removeCallbacks(refresh);
+            super.onDetachedFromWindow();
+        }
+
+        private void refreshNumbers() {
+            long now = SystemClock.elapsedRealtime();
+            int updates = view.drawnUpdates();
+            long updatesPerSecond = Math.round(1000.0 * (updates - lastUpdates) / (now - lastRefresh));
+            RttSample sample = owner.rtt;
+            String rtt = sample == null ? "—" : sample.millis() + " ms";
+            if (sample != null && now - sample.receivedAt() >= 5000) {
+                rtt += " (" + (now - sample.receivedAt()) / 1000 + " s ago)";
+            }
+            setText("RDP RTT " + rtt + "   ·   " + updatesPerSecond + " updates/s");
+            lastRefresh = now;
+            lastUpdates = updates;
+            postDelayed(refresh, 1000);
+        }
     }
 
     private void resumeDesktop() {
@@ -574,6 +652,7 @@ public final class TvActivity extends Activity {
         private volatile String accepted;
         private volatile String reason;
         private volatile String avcDecoder;
+        private volatile RttSample rtt;
         private volatile CountDownLatch trustDecision;
         private AlertDialog trustDialog;
 
@@ -707,6 +786,11 @@ public final class TvActivity extends Activity {
                     Log.i("RdpCodec", "AVC420 decoded with " + decoder);
                 }
             }
+        }
+
+        @Override
+        public void networkRtt(long millis) {
+            rtt = new RttSample(millis, SystemClock.elapsedRealtime());
         }
 
         @Override

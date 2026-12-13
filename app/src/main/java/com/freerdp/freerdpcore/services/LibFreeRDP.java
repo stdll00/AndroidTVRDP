@@ -15,6 +15,7 @@ public final class LibFreeRDP {
         boolean allowCamera();
         void resize(int width, int height);
         void damage(long instance, int x, int y, int width, int height);
+        void networkRtt(long millis);
         void connected();
         void finished(String error);
     }
@@ -49,6 +50,7 @@ public final class LibFreeRDP {
             freerdp_free(handle);
             throw new IllegalStateException("FreeRDP rejected the connection configuration.");
         }
+        observeNetworkRtt(handle);
         LibFreeRDP connection = new LibFreeRDP(handle, listener);
         active = connection;
         if (!freerdp_connect(handle)) {
@@ -119,6 +121,13 @@ public final class LibFreeRDP {
         }
     }
 
+    private static void OnNetworkRtt(long handle, long millis) {
+        LibFreeRDP current = get(handle);
+        if (current != null) {
+            current.listener.networkRtt(millis);
+        }
+    }
+
     private static void OnConnectionSuccess(long handle) {
         LibFreeRDP current = get(handle);
         if (current != null) {
@@ -174,6 +183,7 @@ public final class LibFreeRDP {
     private static native String freerdp_get_last_error_string(long handle);
     private static native boolean freerdp_update_graphics(long handle, Bitmap bitmap, int x, int y, int w, int h);
     private static native boolean requireCertificate(long handle);
+    private static native void observeNetworkRtt(long handle);
     public static native String avc420Decoder(long handle);
     private static native void join(long handle);
 }

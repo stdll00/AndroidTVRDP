@@ -139,6 +139,11 @@ final class DesktopView extends View {
         benchmarkColor = color;
     }
 
+    // The counter is written and sampled on the UI thread.
+    int drawnUpdates() {
+        return presented;
+    }
+
     String summary() {
         synchronized (frames) {
             if (bitmap == null) {
