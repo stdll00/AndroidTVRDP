@@ -1,0 +1,89 @@
+name: Publish test APKs for master 3b6257a
+
+on:
+  push:
+    branches: [ci/test-apks-3b6257a]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-test-apks-3b6257a
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELEASE_TAG: test-apks-3b6257a
+      RELEASE_ID: '480187539'
+      GH_REPO: stdll00/AndroidTVRDP
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: debug-apk
+          github-token: ${{ github.token }}
+          run-id: 49076280204
+          path: artifacts/master
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: debug-apk
+          github-token: ${{ github.token }}
+          run-id: 49076360148
+          path: artifacts/input-first
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: avc420-preview-apk
+          github-token: ${{ github.token }}
+          run-id: 49076359792
+          path: artifacts/avc420
+      - name: Verify and stage the three CI APKs
+        run: |
+          mkdir package
+          cp tools/test-release/* package/
+          cp artifacts/master/app-debug.apk package/AndroidTVRDP-master-3b6257a.apk
+          cp artifacts/input-first/app-debug.apk package/AndroidTVRDP-input-first-9229c44.apk
+          cp artifacts/avc420/AndroidTVRDP-AVC420-preview-universal.apk package/AndroidTVRDP-AVC420-1b605c5.apk
+          cd package
+          sha256sum --strict --check SHA256SUMS
+      - name: Upload the assets to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" |
+            jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .draft and .prerelease'
+          gh release upload "$RELEASE_TAG" \
+            "package/AndroidTVRDP-master-3b6257a.apk#Master · normal build" \
+            "package/AndroidTVRDP-input-first-9229c44.apk#Input first · PR 1" \
+            "package/AndroidTVRDP-AVC420-1b605c5.apk#AVC420 MediaCodec · PR 2" \
+            package/SHA256SUMS package/SIGNING-CERT-SHA256.txt package/THIRD-PARTY-NOTICES.txt
+      - name: Verify uploaded checksums and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID/assets" > assets.json
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          expected = {p.name: p for p in Path("package").iterdir()}
+          actual = {asset["name"]: asset for asset in json.loads(Path("assets.json").read_text())}
+          if set(expected) != set(actual):
+              raise SystemExit("Release asset names differ from the staged files.")
+          for name, path in expected.items():
+              asset = actual[name]
+              if (asset["state"] != "uploaded" or asset["size"] != path.stat().st_size
+                      or asset["digest"] != "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()):
+                  raise SystemExit(f"Invalid release asset {name}")
+          PY
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
