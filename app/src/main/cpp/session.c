@@ -1,6 +1,8 @@
 #include <jni.h>
+#include <freerdp/autodetect.h>
 #include <freerdp/settings.h>
 #include "android_freerdp.h"
+#include "android_jni_callback.h"
 
 static JavaVM* java_vm;
 static jclass bridge_class;
@@ -38,6 +40,25 @@ static int verify_certificate(freerdp* instance, const BYTE* pem, size_t length,
     if (state == JNI_EDETACHED)
         (*java_vm)->DetachCurrentThread(java_vm);
     return result;
+}
+
+static BOOL report_network_rtt(rdpAutoDetect* autodetect, RDP_TRANSPORT_TYPE transport,
+                               UINT16 sequence, const rdpNetworkCharacteristicsResult* result)
+{
+    freerdp_callback("OnNetworkRtt", "(JJ)V", (jlong)autodetect->context->instance,
+                     (jlong)result->averageRTT);
+    return TRUE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_freerdp_freerdpcore_services_LibFreeRDP_observeNetworkRtt(
+    JNIEnv* env, jclass bridge, jlong handle)
+{
+    freerdp* instance = (freerdp*)handle;
+    rdpAutoDetect* autodetect = autodetect_get(instance->context);
+    // The pinned Android client leaves this observer unset. Preserve an existing handler.
+    if (autodetect && !autodetect->NetworkCharacteristicsResult)
+        autodetect->NetworkCharacteristicsResult = report_network_rtt;
 }
 
 JNIEXPORT jboolean JNICALL

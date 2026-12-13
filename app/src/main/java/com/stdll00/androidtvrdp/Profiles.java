@@ -38,6 +38,7 @@ final class Profiles {
         String user = "";
         String pin = "";
         boolean quality;
+        boolean showLatency;
         boolean sound = true;
         boolean holdSelect;
         boolean tlsOnly;
@@ -87,6 +88,7 @@ final class Profiles {
                 p.domain = data.getString("domain");
                 p.pin = data.optString("pin");
                 p.quality = data.optBoolean("quality");
+                p.showLatency = data.optBoolean("showLatency");
                 p.sound = data.optBoolean("sound", true);
                 p.holdSelect = data.optBoolean("holdSelect");
                 p.tlsOnly = data.optBoolean("tlsOnly");
@@ -105,7 +107,7 @@ final class Profiles {
                 .put("label", p.label).put("host", p.host).put("port", p.port)
                 .put("user", p.user).put("domain", p.domain).put("pin", p.pin)
                 .put("quality", p.quality).put("sound", p.sound)
-                .put("holdSelect", p.holdSelect).put("tlsOnly", p.tlsOnly);
+                .put("showLatency", p.showLatency).put("holdSelect", p.holdSelect).put("tlsOnly", p.tlsOnly);
             records.edit().putString("profile-" + p.id, data.toString()).apply();
         } catch (JSONException e) {
             throw new IllegalArgumentException("Invalid profile", e);
