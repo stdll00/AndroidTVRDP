@@ -26,8 +26,8 @@ Commit and push each reviewed increment with its tests and update the evidence t
 
 | Trigger | Work | Access |
 | --- | --- | --- |
-| Pull request or main push | Clean checkout with pinned submodules, dependency verification, lint, unit tests, debug assembly, API 28 smoke tests and short-lived debug artifact | Read-only contents. No release environment or signing credentials |
-| Protected version tag | Verify tag points to reviewed main history and successful checks. Repeat checks from clean source. Assemble unsigned release and produce a manifest of hashes and versions | Read-only contents. No signing credentials |
+| Pull request or push to `master` | Clean checkout with pinned submodules, dependency verification, lint, unit tests, debug assembly, API 28 smoke tests and short-lived debug artifact | Read-only contents. No release environment or signing credentials |
+| Protected version tag | Verify tag points to reviewed `master` history and successful checks. Repeat checks from clean source. Assemble unsigned release and produce a manifest of hashes and versions | Read-only contents. No signing credentials |
 | Approved signing environment | Fetch the exact unsigned artifact by run and digest, verify provenance, align, sign, verify and retain the signed candidate for device testing | Restricted signing secrets. No repository write or project build scripts |
 | Approved publication after qualification | Match signed digest to the test report, verify signature and checksums, create a draft release, validate downloaded assets and publish. Mark release candidates as prereleases | Only this job gets contents write. No signing secrets |
 
