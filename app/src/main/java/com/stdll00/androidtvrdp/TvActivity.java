@@ -666,9 +666,12 @@ public final class TvActivity extends Activity {
 
         String[] options(boolean benchmarkFrames) {
             boolean useAvc420 = BuildConfig.AVC_PREVIEW && profile.avc420;
+            // The pinned build has no AV1/AV2, so bits 0 and 1 are GFX 8 and 8.1.
+            // GFX 8.1 advertises AVC420 explicitly. GFX 10+ can allow AVC444 too.
+            String graphics = useAvc420 ? "/gfx:AVC420,mask:0xfffffffc" : "/gfx";
             List<String> options = new ArrayList<>(Arrays.asList("androidtvrdp", "/v:" + profile.endpoint(),
                 profile.tlsOnly ? "/sec:tls" : "/sec:nla", profile.quality ? "/size:1920x1080" : "/size:1280x720",
-                "/network:lan", useAvc420 ? "/gfx:AVC420" : "/gfx", "-themes", "-wallpaper", "-menu-anims", "-clipboard",
+                "/network:lan", graphics, "-themes", "-wallpaper", "-menu-anims", "-clipboard",
                 "-auto-reconnect", "/log-level:WARN"));
             if (useAvc420 && !benchmarkFrames) {
                 options.add("/log-filters:com.freerdp.codec:DEBUG");

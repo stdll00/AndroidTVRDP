@@ -4,9 +4,11 @@ set -euo pipefail
 package=com.stdll00.androidtvrdp.debug
 variants=(baseline optimized)
 log_tags=(RdpFrameTiming:I)
+motion=0
 if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-avc-* ]]; then
     package=com.stdll00.androidtvrdp.avc
     variants=(gfx avc420)
+    motion=1
     log_tags+=(RdpCodec:I)
 fi
 activity="$package/com.stdll00.androidtvrdp.TvActivity"
@@ -18,7 +20,7 @@ for setting in window_animation_scale transition_animation_scale animator_durati
     adb shell settings put global "$setting" 0
 done
 
-docker run -d --name "$container" -p 127.0.0.1:3390:3389 androidtvrdp-lab
+docker run -d --name "$container" -e RDP_BENCH_MOTION="$motion" -p 127.0.0.1:3390:3389 androidtvrdp-lab
 for attempt in {1..40}; do
     if fingerprint="$(docker exec "$container" openssl x509 \
         -in /home/lab/.config/freerdp/shadow/shadow.crt -noout -fingerprint -sha256 2>/dev/null)"; then
