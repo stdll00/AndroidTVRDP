@@ -27,6 +27,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 final class Profiles {
+    private static final String STARTUP_PROFILE = "startup-profile";
+
     static final class Profile {
         final String id;
         String label = "";
@@ -114,9 +116,37 @@ final class Profiles {
         return records.contains("secret-" + p.id);
     }
 
+    Profile startupProfile() {
+        String id = records.getString(STARTUP_PROFILE, null);
+        if (id != null) {
+            for (Profile profile : list()) {
+                if (profile.id.equals(id)) {
+                    return profile;
+                }
+            }
+        }
+        return null;
+    }
+
+    boolean startsOnLaunch(Profile profile) {
+        return profile.id.equals(records.getString(STARTUP_PROFILE, null));
+    }
+
+    void setStartOnLaunch(Profile profile, boolean enabled) {
+        if (enabled) {
+            records.edit().putString(STARTUP_PROFILE, profile.id).apply();
+        } else if (startsOnLaunch(profile)) {
+            records.edit().remove(STARTUP_PROFILE).apply();
+        }
+    }
+
     void delete(Profile p) {
         forget(p);
-        records.edit().remove("profile-" + p.id).apply();
+        SharedPreferences.Editor edit = records.edit().remove("profile-" + p.id);
+        if (startsOnLaunch(p)) {
+            edit.remove(STARTUP_PROFILE);
+        }
+        edit.apply();
     }
 
     void forget(Profile p) {

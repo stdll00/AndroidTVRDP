@@ -72,7 +72,30 @@ public final class TvActivity extends Activity {
         super.onCreate(state);
         profiles = new Profiles(this);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        if (state == null) {
+            Profiles.Profile startup = profiles.startupProfile();
+            if (startup != null) {
+                connectOnLaunch(startup);
+                return;
+            }
+        }
         showProfiles(null);
+    }
+
+    private void connectOnLaunch(Profiles.Profile profile) {
+        preferredProfile = profile.id;
+        if (profile.pin.isEmpty()) {
+            connectPrompt(profile);
+            return;
+        }
+        char[] password = profile.tlsOnly ? new char[0] : profiles.password(profile);
+        if (password == null || (!profile.tlsOnly && password.length == 0)) {
+            connectPrompt(profile);
+            return;
+        }
+        // Camera and microphone access is selected separately for each session.
+        request = new Request(profile, password, false, false, false);
+        startConnection();
     }
 
     private int dp(int size) {
@@ -185,6 +208,8 @@ public final class TvActivity extends Activity {
         CheckBox sound = check(list, "Play PC audio on the TV", original == null || original.sound);
         CheckBox alternate = check(list, "Hold Select to open session controls", original != null && original.holdSelect);
         CheckBox tls = check(list, "TLS-only server (local test servers)", original != null && original.tlsOnly);
+        CheckBox startOnLaunch = check(list, "Connect to this PC when the app starts",
+                original != null && profiles.startsOnLaunch(original));
         button(list, "Save connection", () -> {
             p.host = value(host).toLowerCase(Locale.ROOT);
             if (p.host.startsWith("[") && p.host.endsWith("]")) {
@@ -225,6 +250,7 @@ public final class TvActivity extends Activity {
                 }
             }
             profiles.save(p);
+            profiles.setStartOnLaunch(p, startOnLaunch.isChecked());
             preferredProfile = p.id;
             showProfiles(null);
         });

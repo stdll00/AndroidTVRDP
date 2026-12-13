@@ -29,7 +29,7 @@ See the [local lab results](RESULTS.md) for measured data and the test environme
 
 ## GitHub Actions benchmark
 
-The [latency workflow](../../.github/workflows/rdp-benchmark.yml) uses a standard Ubuntu runner with KVM and an Android 9 TV x86 image. It starts the color scene on runner loopback, installs the x86 debug APK, and checks 35 Right key presses and releases against the server log.
+The [latency workflow](../../.github/workflows/rdp-benchmark.yml) uses a standard Ubuntu runner with KVM and an Android 9 TV x86 image. It starts the color scene on runner loopback, installs the x86 debug APK, and launches it with the test PC selected for startup connection. It waits for the remote desktop, then checks 35 Right key presses and releases against the server log.
 
 Push a fresh `rdp-bench-*` tag at the revision to test, or rerun an existing GitHub Actions job for the same revision. The report discards five warm-up taps and retains 30 samples.
 

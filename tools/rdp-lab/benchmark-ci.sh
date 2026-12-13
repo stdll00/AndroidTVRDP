@@ -44,16 +44,16 @@ profile = {
 }
 prefs = ET.Element("map")
 ET.SubElement(prefs, "string", {"name": "profile-benchmark"}).text = json.dumps(profile)
+ET.SubElement(prefs, "string", {"name": "startup-profile"}).text = "benchmark"
 sys.stdout.buffer.write(ET.tostring(prefs, encoding="utf-8", xml_declaration=True))
 PY
 
 adb logcat -v raw -s RdpFrameTiming:I > "$REPORT/app-draw.log" &
 draw_logger=$!
 trap 'kill "$draw_logger" 2>/dev/null || true' EXIT
-adb shell am start -W -n "$activity" --ez rdp_benchmark_frames true
-adb shell input keyevent 23
-sleep 1
-adb shell input keyevent 23
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER \
+    -n "$activity" --ez rdp_benchmark_frames true
+# Wait for the remote desktop without sending a Connect key.
 python3 tools/rdp-lab/measure.py --serial "$ANDROID_SERIAL" --taps 30 --warmup 5 \
     --ready-timeout 40 | tee "$REPORT/timings.txt"
 
