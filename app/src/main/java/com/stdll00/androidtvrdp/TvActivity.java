@@ -207,6 +207,9 @@ public final class TvActivity extends Activity {
         EditText domain = field(list, "Domain (optional)", original == null ? "" : original.domain,
                 InputType.TYPE_CLASS_TEXT);
         CheckBox quality = check(list, "1080p desktop (default is 720p)", original != null && original.quality);
+        CheckBox avc420 = BuildConfig.AVC_PREVIEW
+                ? check(list, "H.264 AVC420 (experimental)", original != null && original.avc420)
+                : null;
         CheckBox sound = check(list, "Play PC audio on the TV", original == null || original.sound);
         CheckBox alternate = check(list, "Hold Select to open session controls", original != null && original.holdSelect);
         CheckBox tls = check(list, "TLS-only server (local test servers)", original != null && original.tlsOnly);
@@ -236,6 +239,7 @@ public final class TvActivity extends Activity {
             p.domain = value(domain);
             p.user = value(user);
             p.quality = quality.isChecked();
+            p.avc420 = avc420 != null && avc420.isChecked();
             p.sound = sound.isChecked();
             p.holdSelect = alternate.isChecked();
             p.tlsOnly = tls.isChecked();
@@ -409,7 +413,7 @@ public final class TvActivity extends Activity {
                 current.camera = false;
                 Toast.makeText(this, "Camera forwarding is unavailable in this build.", Toast.LENGTH_LONG).show();
             }
-            connection = LibFreeRDP.connect(this, current.options(), current);
+            connection = LibFreeRDP.connect(this, current.options(benchmarkFrames), current);
         } catch (RuntimeException | LinkageError error) {
             current.clearSecret();
             request = null;
@@ -653,11 +657,17 @@ public final class TvActivity extends Activity {
             this.camera = camera;
         }
 
-        String[] options() {
+        String[] options(boolean benchmarkFrames) {
+            boolean useAvc420 = BuildConfig.AVC_PREVIEW && profile.avc420;
             List<String> options = new ArrayList<>(Arrays.asList("androidtvrdp", "/v:" + profile.endpoint(),
                 profile.tlsOnly ? "/sec:tls" : "/sec:nla", profile.quality ? "/size:1920x1080" : "/size:1280x720",
-                "/network:lan", "/gfx", "-themes", "-wallpaper", "-menu-anims", "-clipboard",
+                "/network:lan", useAvc420 ? "/gfx:AVC420" : "/gfx", "-themes", "-wallpaper", "-menu-anims", "-clipboard",
                 "-auto-reconnect", "/log-level:WARN"));
+            if (BuildConfig.AVC_PREVIEW && benchmarkFrames) {
+                options.add("/log-filters:com.freerdp.channels.rdpgfx.client:DEBUG,com.freerdp.codec:DEBUG");
+            } else if (useAvc420) {
+                options.add("/log-filters:com.freerdp.codec:DEBUG");
+            }
             if (profile.sound) {
                 options.add("/sound");
             }

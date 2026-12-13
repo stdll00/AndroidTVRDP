@@ -35,3 +35,11 @@ Push a fresh `rdp-bench-*` tag at the revision to test, or rerun an existing Git
 
 - **Host input to capture** measures from the start of the ADB command to detection of the new color in the Android screenshot. It includes ADB command startup and screen capture.
 - **App key dispatch to draw** measures from the Right key handler to the draw call for the matching decoded frame. The workflow enables these timestamps in the debug APK. The first interval ends at the FreeRDP graphics callback containing the new center color. It includes server processing, transport and decoding. The next covers locking and copying that update into the bitmap. The final interval includes scheduling and drawing. Display composition and panel response remain outside these timings. Compare the complete interval directly because percentiles of individual stages do not add up to the percentile of the total.
+
+## AVC420 / MediaCodec preview
+
+The debug preview has its own launcher entry, **Android TV RDP (AVC Preview)**, and its own profiles. Add a connection, enable **H.264 AVC420 (experimental)** in its editor, save, and connect. To try the existing graphics mode, clear the checkbox and reconnect. Use a host that supports AVC420. The graphics mode the server sends can be different from the mode requested by the client. MediaCodec can select a software decoder on some devices. For the decoder name, inspect `adb logcat -d -s com.freerdp.codec:D` for `MediaCodec using video/avc codec`.
+
+Build locally with `./gradlew -PandroidTvRdpAvcPreview=true :app:assembleDebug` or download the ARM preview from the PR's CI run. The same APK supports armeabi-v7a and arm64-v8a and requires Android 9 or later.
+
+An `rdp-bench-avc-*` tag runs both profile settings on the same Android 9 x86 emulator. The loopback server is FreeRDP Shadow. The report checks that the AVC pass receives AVC420 and initializes MediaCodec, and that the comparison pass receives no AVC420. Each setting runs 30 measured taps with concurrent screenshots and 30 with only draw logging. Treat these numbers as emulator results. Test the decoder and display latency on each TV with a Windows host.

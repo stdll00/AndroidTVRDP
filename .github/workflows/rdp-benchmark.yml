@@ -42,18 +42,23 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 \
             'platform-tools' 'emulator' 'system-images;android-28;android-tv;x86' \
             'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.13113456' 'cmake;4.1.2'
-      - name: Build both x86 APKs and the local RDP server
+      - name: Build the benchmark APKs and the local RDP server
         run: |
-          for variant in baseline optimized; do
-            optimize=false
-            if [[ "$variant" == optimized ]]; then optimize=true; fi
-            ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 -PoptimizeDebugFreeRdp="$optimize" :app:assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$variant.apk"
-            unzip -p "$RUNNER_TEMP/$variant.apk" lib/x86/libfreerdp3.so > "$RUNNER_TEMP/$variant.so"
-          done
-          if cmp -s "$RUNNER_TEMP/baseline.so" "$RUNNER_TEMP/optimized.so"; then
-            echo 'Both builds packaged the same FreeRDP library'
-            exit 1
+          if [[ "$GITHUB_REF_NAME" == rdp-bench-avc-* ]]; then
+            ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 -PandroidTvRdpAvcPreview=true :app:assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/avc.apk"
+          else
+            for variant in baseline optimized; do
+              optimize=false
+              if [[ "$variant" == optimized ]]; then optimize=true; fi
+              ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 -PoptimizeDebugFreeRdp="$optimize" :app:assembleDebug
+              cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$variant.apk"
+              unzip -p "$RUNNER_TEMP/$variant.apk" lib/x86/libfreerdp3.so > "$RUNNER_TEMP/$variant.so"
+            done
+            if cmp -s "$RUNNER_TEMP/baseline.so" "$RUNNER_TEMP/optimized.so"; then
+              echo 'Both builds packaged the same FreeRDP library'
+              exit 1
+            fi
           fi
           docker build -t androidtvrdp-lab tools/rdp-lab
       - name: Start the KVM-accelerated Android TV emulator
