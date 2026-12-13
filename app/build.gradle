@@ -24,10 +24,13 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
-            if (providers.gradleProperty('optimizeDebugFreeRdp').getOrElse('true').toBoolean()) {
-                externalNativeBuild {
-                    cmake {
+            externalNativeBuild {
+                cmake {
+                    if (providers.gradleProperty('optimizeDebugFreeRdp').getOrElse('true').toBoolean()) {
                         arguments '-DOPTIMIZE_DEBUG_FREERDP=ON'
+                    }
+                    if (providers.gradleProperty('useUpstreamEventLoop').getOrElse('false').toBoolean()) {
+                        arguments '-DANDROID_INPUT_FIRST=OFF'
                     }
                 }
             }
