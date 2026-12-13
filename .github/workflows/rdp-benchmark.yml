@@ -79,6 +79,7 @@ jobs:
           docker logs tv-rdp-bench > "$REPORT/server.log" 2>&1 || true
           if command -v adb >/dev/null && adb get-state 2>/dev/null; then
             timeout 10 adb logcat -d -t 500 > "$REPORT/android.log" || true
+            timeout 10 adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' > "$REPORT/focus.txt" || true
             timeout 10 adb exec-out screencap -p > "$REPORT/screen.png" || true
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

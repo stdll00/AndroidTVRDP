@@ -13,6 +13,8 @@ final class GameKeys {
     }
 
     private static final long HOLD_MS = 650;
+    // FreeRDP's Android JNI bridge uses the WinPR extended-key flag for arrows.
+    private static final int VK_EXTENDED = 0x0100;
     private final Handler handler;
     private final Sink sink;
     private final Map<Long, Integer> held = new HashMap<>();
@@ -36,10 +38,10 @@ final class GameKeys {
     boolean event(KeyEvent event, boolean holdSelect) {
         int code = event.getKeyCode();
         int vk = switch (code) {
-            case KeyEvent.KEYCODE_DPAD_UP -> 0x26;
-            case KeyEvent.KEYCODE_DPAD_DOWN -> 0x28;
-            case KeyEvent.KEYCODE_DPAD_LEFT -> 0x25;
-            case KeyEvent.KEYCODE_DPAD_RIGHT -> 0x27;
+            case KeyEvent.KEYCODE_DPAD_UP -> VK_EXTENDED | 0x26;
+            case KeyEvent.KEYCODE_DPAD_DOWN -> VK_EXTENDED | 0x28;
+            case KeyEvent.KEYCODE_DPAD_LEFT -> VK_EXTENDED | 0x25;
+            case KeyEvent.KEYCODE_DPAD_RIGHT -> VK_EXTENDED | 0x27;
             case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> 0x0D;
             case KeyEvent.KEYCODE_BACK -> 0x1B;
             default -> 0;
