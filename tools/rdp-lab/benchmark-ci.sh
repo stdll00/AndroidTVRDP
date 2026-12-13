@@ -93,8 +93,11 @@ for variant in "${variants[@]}"; do
     fi
     python3 tools/rdp-lab/measure.py "${args[@]}" --draw-log "$log"
     if [[ "$variant" == gfx ]]; then
-        adb shell uiautomator dump /sdcard/rdp-hud.xml
-        adb shell cat /sdcard/rdp-hud.xml > "$REPORT/latency-hud.xml"
+        hud_dump=/sdcard/rdp-hud.xml
+        adb shell rm -f "$hud_dump"
+        # Android 9 can terminate uiautomator after it writes the hierarchy.
+        adb shell uiautomator dump "$hud_dump" || adb shell test -s "$hud_dump"
+        adb shell cat "$hud_dump" > "$REPORT/latency-hud.xml"
         python3 - "$REPORT/latency-hud.xml" <<'PYTEST'
 import re
 import sys
