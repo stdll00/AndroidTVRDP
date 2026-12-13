@@ -26,3 +26,12 @@ Record the emulator image, resolution, host, graphics acceleration and individua
 To play XGalaga, run a second container with the `game` argument and port mapping `127.0.0.1:3391:3389`. Forward the second port with ADB and create a separate profile. Verify its fingerprint independently.
 
 See the [local lab results](RESULTS.md) for measured data and the test environment.
+
+## GitHub Actions benchmark
+
+The [latency workflow](../../.github/workflows/rdp-benchmark.yml) uses a standard Ubuntu runner with KVM and an Android 9 TV x86 image. It starts the color scene on runner loopback, installs the x86 debug APK, and checks 35 Right key presses and releases against the server log.
+
+Push a fresh `rdp-bench-*` tag at the revision to test, or rerun an existing GitHub Actions job for the same revision. The report discards five warm-up taps and retains 30 samples.
+
+- **Host input to capture** measures from the start of the ADB command to detection of the new color in the Android screenshot. It includes ADB command startup and screen capture.
+- **App key dispatch to draw** measures from the Right key handler to the draw call for the matching decoded frame. The workflow enables these timestamps in the debug APK. Display composition and panel response remain outside this interval.
