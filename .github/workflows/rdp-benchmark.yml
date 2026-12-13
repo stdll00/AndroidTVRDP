@@ -42,9 +42,19 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 \
             'platform-tools' 'emulator' 'system-images;android-28;android-tv;x86' \
             'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.13113456' 'cmake;4.1.2'
-      - name: Build the x86 debug APK and local RDP server
+      - name: Build both x86 APKs and the local RDP server
         run: |
-          ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 :app:assembleDebug
+          for variant in baseline optimized; do
+            optimize=false
+            if [[ "$variant" == optimized ]]; then optimize=true; fi
+            ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 -PoptimizeDebugFreeRdp="$optimize" :app:assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$variant.apk"
+            unzip -p "$RUNNER_TEMP/$variant.apk" lib/x86/libfreerdp3.so > "$RUNNER_TEMP/$variant.so"
+          done
+          if cmp -s "$RUNNER_TEMP/baseline.so" "$RUNNER_TEMP/optimized.so"; then
+            echo 'Both builds packaged the same FreeRDP library'
+            exit 1
+          fi
           docker build -t androidtvrdp-lab tools/rdp-lab
       - name: Start the KVM-accelerated Android TV emulator
         run: |
@@ -69,7 +79,7 @@ jobs:
             fi
             sleep 2
           done
-      - name: Open the loopback RDP session and measure 30 inputs
+      - name: Compare native builds with and without concurrent screenshots
         run: |
           bash tools/rdp-lab/benchmark-ci.sh
       - name: Gather diagnostics

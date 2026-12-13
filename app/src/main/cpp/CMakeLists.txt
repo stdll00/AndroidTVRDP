@@ -35,7 +35,14 @@ set(WITH_WEBP OFF)
 set(WITH_JPEG OFF)
 set(WITH_PNG OFF)
 set(WITH_CJSON OFF)
-include(ExternalDeps)
+# Keep JNI and Java debuggable while profiling optimized native libraries.
+option(OPTIMIZE_DEBUG_FREERDP "Use optimized native dependencies in debug APKs" OFF)
+block(SCOPE_FOR VARIABLES PROPAGATE DEPS_INSTALL_DIR)
+  if(OPTIMIZE_DEBUG_FREERDP AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(CMAKE_BUILD_TYPE RelWithDebInfo)
+  endif()
+  include(ExternalDeps)
+endblock()
 
 # Gradle packages imported libraries linked to the JNI target.
 foreach(dependency IN ITEMS crypto ssl uriparser)

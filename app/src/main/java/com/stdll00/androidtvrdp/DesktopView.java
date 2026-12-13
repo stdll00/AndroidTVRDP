@@ -22,6 +22,8 @@ final class DesktopView extends View {
     private int presented;
     private int benchmarkColor = -1;
     private long benchmarkPress;
+    private long benchmarkDamage;
+    private long benchmarkCopied;
 
     DesktopView(Context context, boolean benchmarkFrames) {
         super(context);
@@ -32,8 +34,15 @@ final class DesktopView extends View {
     }
 
     void benchmarkRightPress() {
-        if (benchmarkFrames && benchmarkColor >= 0) {
-            benchmarkPress = System.nanoTime();
+        if (!benchmarkFrames) {
+            return;
+        }
+        long pressed = System.nanoTime();
+        synchronized (frames) {
+            if (benchmarkColor >= 0) {
+                benchmarkPress = pressed;
+                benchmarkDamage = 0;
+            }
         }
     }
 
@@ -52,6 +61,7 @@ final class DesktopView extends View {
     }
 
     void update(long handle, int x, int y, int width, int height) {
+        long received = benchmarkFrames ? System.nanoTime() : 0;
         synchronized (frames) {
             if (bitmap == null || width <= 0 || height <= 0 || x < 0 || y < 0
                     || width > bitmap.getWidth() - x || height > bitmap.getHeight() - y) {
@@ -59,6 +69,14 @@ final class DesktopView extends View {
             }
             if (LibFreeRDP.copyDamage(handle, bitmap, x, y, width, height)) {
                 dirty = true;
+                if (benchmarkFrames && benchmarkPress != 0 && received >= benchmarkPress
+                        && benchmarkDamage == 0) {
+                    long copied = System.nanoTime();
+                    if (centerColor() == (benchmarkColor + 1) % 3) {
+                        benchmarkDamage = received;
+                        benchmarkCopied = copied;
+                    }
+                }
             }
         }
         postInvalidateOnAnimation();
@@ -90,7 +108,7 @@ final class DesktopView extends View {
         }
     }
 
-    private void recordBenchmarkFrame(long drawnAt) {
+    private int centerColor() {
         int pixel = bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2);
         int red = Color.red(pixel);
         int green = Color.green(pixel);
@@ -103,11 +121,19 @@ final class DesktopView extends View {
         } else if (blue >= 128 && blue - Math.max(red, green) >= 80) {
             color = 2;
         }
+        return color;
+    }
+
+    private void recordBenchmarkFrame(long drawnAt) {
+        int color = centerColor();
         if (color < 0) {
             return;
         }
-        if (benchmarkPress != 0 && color == (benchmarkColor + 1) % 3) {
-            Log.i("RdpFrameTiming", "draw_ns=" + (drawnAt - benchmarkPress));
+        if (benchmarkPress != 0 && benchmarkDamage != 0 && color == (benchmarkColor + 1) % 3) {
+            Log.i("RdpFrameTiming", "draw_ns=" + (drawnAt - benchmarkPress)
+                    + " damage_ns=" + (benchmarkDamage - benchmarkPress)
+                    + " copy_ns=" + (benchmarkCopied - benchmarkDamage)
+                    + " render_ns=" + (drawnAt - benchmarkCopied));
             benchmarkPress = 0;
         }
         benchmarkColor = color;

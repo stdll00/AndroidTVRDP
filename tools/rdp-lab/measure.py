@@ -4,6 +4,7 @@ import statistics
 import struct
 import subprocess
 import time
+from pathlib import Path
 
 
 def screenshot_color(adb):
@@ -28,6 +29,7 @@ def main():
     parser.add_argument("--taps", type=int, default=30)
     parser.add_argument("--warmup", type=int, default=0)
     parser.add_argument("--ready-timeout", type=int, default=0)
+    parser.add_argument("--draw-log", type=Path, help="Wait for app draw events instead of capturing each tap")
     args = parser.parse_args()
     if args.taps < 1:
         parser.error("--taps must be positive")
@@ -43,9 +45,19 @@ def main():
         raise SystemExit("Connect to the color scene and close the local overlay first.")
     samples = []
     capture_samples = []
+    if args.draw_log:
+        logged = args.draw_log.read_text().count("draw_ns=")
     for tap in range(args.warmup + args.taps):
         start = time.monotonic_ns()
         subprocess.run([*adb, "shell", "input", "keyevent", "22"], check=True, timeout=20)
+        if args.draw_log:
+            deadline = time.monotonic() + 10
+            while args.draw_log.read_text().count("draw_ns=") < logged + tap + 1:
+                if time.monotonic() >= deadline:
+                    raise SystemExit(f"No matching app draw for tap {tap + 1}")
+                time.sleep(0.025)
+            time.sleep(0.15)
+            continue
         for _ in range(12):
             capture_start = time.monotonic_ns()
             observed = screenshot_color(adb)
@@ -60,6 +72,8 @@ def main():
         else:
             raise SystemExit("No expected color change. Check the remote input and desktop focus.")
         time.sleep(0.15)
+    if args.draw_log:
+        return
     p95_index = (95 * len(samples) + 99) // 100 - 1
     print(f"n={len(samples)} median={statistics.median(samples):.1f} ms "
           f"p95={sorted(samples)[p95_index]:.1f} ms")
