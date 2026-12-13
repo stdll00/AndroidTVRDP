@@ -1,4 +1,5 @@
 """A stationary RDP desktop that changes color on direction or action keys."""
+import os
 import tkinter as tk
 
 COLORS = ("#e02020", "#20e020", "#2020e0")
@@ -32,6 +33,20 @@ def release(event):
     if event.keysym in held:
         held.remove(event.keysym)
         print(f"up {event.keysym}", flush=True)
+
+
+if os.environ.get("RDP_BENCH_MOTION") == "1":
+    # Keep supplying frames while leaving the center pixel available for input timing.
+    strip = tk.Canvas(root, width=640, height=72, bg="#182234", highlightthickness=0)
+    strip.place(x=0, y=600)
+    marker = strip.create_rectangle(0, 4, 64, 68, fill="white")
+
+    def animate(frame=0):
+        left = abs(frame % 72 - 36) * 16
+        strip.coords(marker, left, 4, left + 64, 68)
+        root.after(33, animate, frame + 1)
+
+    animate()
 
 
 root.bind("<KeyPress>", press)
