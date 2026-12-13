@@ -251,6 +251,7 @@ public final class TvActivity extends Activity {
                 return;
             }
             if (original != null) {
+                p.showLatency = original.showLatency;
                 if (p.sameAccount(original)) {
                     p.pin = original.pin;
                 } else {

@@ -48,13 +48,14 @@ profile = {
     "domain": "",
     "pin": sys.argv[1],
     "quality": False,
-    "avc420": sys.argv[2] in ("avc420", "combined"),
-    "inputFirst": sys.argv[2] in ("input-first", "combined"),
     "sound": False,
     "showLatency": sys.argv[2] == "gfx",
     "holdSelect": False,
     "tlsOnly": True,
 }
+if sys.argv[2] in ("input-first", "avc420", "combined"):
+    profile["avc420"] = sys.argv[2] in ("avc420", "combined")
+    profile["inputFirst"] = sys.argv[2] in ("input-first", "combined")
 prefs = ET.Element("map")
 ET.SubElement(prefs, "string", {"name": "profile-benchmark"}).text = json.dumps(profile)
 ET.SubElement(prefs, "string", {"name": "startup-profile"}).text = "benchmark"
