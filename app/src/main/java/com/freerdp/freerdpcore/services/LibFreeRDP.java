@@ -184,5 +184,6 @@ public final class LibFreeRDP {
     private static native boolean freerdp_update_graphics(long handle, Bitmap bitmap, int x, int y, int w, int h);
     private static native boolean requireCertificate(long handle);
     private static native void observeNetworkRtt(long handle);
+    public static native String avc420Decoder(long handle);
     private static native void join(long handle);
 }
