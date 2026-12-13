@@ -85,6 +85,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            settings.gradle
+            app/build.gradle
+            gradle/verification-metadata.xml
+            gradle/wrapper/gradle-wrapper.properties
       - name: Install the pinned Android SDK packages
         run: |
           # sdkmanager can close its input after accepting the package licenses.

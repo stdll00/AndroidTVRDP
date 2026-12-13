@@ -30,6 +30,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            settings.gradle
+            app/build.gradle
+            gradle/verification-metadata.xml
+            gradle/wrapper/gradle-wrapper.properties
       - name: Enable KVM on this runner
         run: |
           test -c /dev/kvm
