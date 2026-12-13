@@ -31,6 +31,14 @@ Commit and push each reviewed increment with its tests and update the evidence t
 | `apk-signing` environment | Download the unsigned artifact from the same run, check its hash, align and sign it, verify the APK and retain it with its SHA-256 checksum and signer fingerprint | Signing secrets only. No repository write or project build scripts |
 | `apk-release` environment | Recheck hashes and upload the signed APK, checksums and fingerprint to a draft release. Mark RC tags as prereleases | Contents write. No signing secrets |
 
+### Public test APKs
+
+The Master and Input first test APKs use package `com.stdll00.androidtvrdp.debug`. The AVC420 preview uses `com.stdll00.androidtvrdp.avc`. Use the same test distribution key for all three APKs published to Releases. The test signer fingerprint is recorded in [test-apk-signer.sha256](tools/test-apk-signer.sha256). The production release workflow uses its own signing credentials.
+
+After selecting the verified CI artifacts, run [sign-test-apks.sh](tools/sign-test-apks.sh) with the pinned Android Build Tools directory, the test keystore path, the password file path, a new output directory and the APK paths. The script verifies the expected package, Android API, ARM ABIs and certificate before writing the signed set. Generate checksums for the signed bytes and include the signer fingerprint and third-party notices with each test prerelease. Store the private key and its password outside the repository. If the key is unavailable, recover the original before distributing an update.
+
+Switching between Master and Input first with the shared signer can preserve settings when the installed version code is no higher than the incoming one. An APK from before the signer was unified requires a one-time uninstall because its signer differs. Uninstalling removes the app's saved profiles.
+
 ### Connect the Android project
 
 The root Gradle wrapper and `:app` module pin the SDK, NDK and CMake. The workflows use JDK 17. The `androidTvRdpVersionName` Gradle property sets the release version name. Review each version code increase in source. The expected unsigned APK is `app/build/outputs/apk/release/app-release-unsigned.apk`. Run the [API 28 local smoke test](tools/rdp-lab/README.md) and qualify the actual release APK on both devices.
