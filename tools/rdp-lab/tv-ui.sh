@@ -56,7 +56,7 @@ key DPAD_DOWN DPAD_CENTER
 shot uhd
 # Enable input priority and save using only the D-pad.
 key DPAD_DOWN DPAD_CENTER
-key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+key DPAD_LEFT
 shot save
 key DPAD_CENTER
 shot saved

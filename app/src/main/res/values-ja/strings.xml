@@ -14,7 +14,7 @@
     <string name="hud">プレイ中に遅延を表示</string>
     <string name="log_latency">遅延履歴をこのテレビに保存</string>
     <string name="history">遅延履歴 · 直近20回</string>
-    <string name="history_help">RDP RTT は通信の往復時間、描画は画面更新を受け取ってからアプリが描画するまでの時間です。平均 / 最大（計測回数）を表示します。</string>
+    <string name="history_help">設定項目で左キーを押すと「保存」に移動します。\nRDP RTT は通信の往復時間、描画は画面更新を受け取ってからアプリが描画するまでの時間です。平均 / 最大（計測回数）を表示します。</string>
     <string name="history_empty">履歴の保存がオンのとき、切断後に結果が表示されます。</string>
     <string name="history_item">%1$s  ·  %2$s  ·  %3$d 秒\n開始時オン · %4$s\nRDP RTT   %5$s\n描画   %6$s\n毎秒 %7$.1f 回更新</string>
     <string name="latency_metric">%1$.1f / %2$.1f ms（%3$d 回）</string>

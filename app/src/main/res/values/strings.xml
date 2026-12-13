@@ -14,7 +14,7 @@
     <string name="hud">Show latency during play</string>
     <string name="log_latency">Save latency history on this TV</string>
     <string name="history">Latency history · Last 20 sessions</string>
-    <string name="history_help">RDP RTT measures the network round trip. Draw measures the time from a desktop update to the app drawing it. Both show average / peak and sample count.</string>
+    <string name="history_help">Left jumps to Save connection.\nRDP RTT measures the network round trip. Draw measures the time from a desktop update to the app drawing it. Both show average / peak and sample count.</string>
     <string name="history_empty">Turn on history and end a session to see results here.</string>
     <string name="history_item">%1$s  ·  %2$s  ·  %3$d s\nOn at start · %4$s\nRDP RTT   %5$s\nDraw   %6$s\n%7$.1f updates/s</string>
     <string name="latency_metric">%1$.1f / %2$.1f ms  (%3$d)</string>

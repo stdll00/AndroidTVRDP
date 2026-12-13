@@ -178,6 +178,23 @@ public final class TvActivity extends Activity {
             startOnLaunch = ui.toggle(parent, R.string.startup, original != null && profiles.startsOnLaunch(original));
         }
 
+        void linkSave(Button save) {
+            // ScrollView may consume a Down press to finish scrolling the final row.
+            for (View item : new View[] {resolution, inputFirst, avc420, sound, showLatency,
+                    logLatency, alternate, startOnLaunch}) {
+                item.setOnKeyListener((view, code, event) -> {
+                    if (code != KeyEvent.KEYCODE_DPAD_LEFT
+                            && !(view == startOnLaunch && code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                        return false;
+                    }
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                        save.requestFocus();
+                    }
+                    return true;
+                });
+            }
+        }
+
         void save(Profiles.Profile p) {
             p.resolution = draft.resolution;
             p.inputFirst = inputFirst.isChecked();
@@ -230,6 +247,7 @@ public final class TvActivity extends Activity {
                         save.requestFocus();
                     }));
         }
+        settings.linkSave(save);
         settings.resolution.requestFocus();
     }
 
