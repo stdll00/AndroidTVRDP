@@ -44,14 +44,23 @@ jobs:
             'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.13113456' 'cmake;4.1.2'
       - name: Build both x86 APKs and the local RDP server
         run: |
-          for variant in baseline optimized; do
-            optimize=false
-            if [[ "$variant" == optimized ]]; then optimize=true; fi
-            ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 -PoptimizeDebugFreeRdp="$optimize" :app:assembleDebug
+          variants=(baseline optimized)
+          library=libfreerdp3.so
+          if [[ "$GITHUB_REF_NAME" == rdp-bench-input-* ]]; then
+            variants=(upstream input-first)
+            library=libfreerdp-android.so
+          fi
+          for variant in "${variants[@]}"; do
+            options=()
+            case "$variant" in
+              baseline) options+=(-PoptimizeDebugFreeRdp=false) ;;
+              upstream) options+=(-PuseUpstreamEventLoop=true) ;;
+            esac
+            ./gradlew --no-daemon -PandroidTvRdpDebugAbis=x86 "${options[@]}" :app:assembleDebug
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$variant.apk"
-            unzip -p "$RUNNER_TEMP/$variant.apk" lib/x86/libfreerdp3.so > "$RUNNER_TEMP/$variant.so"
+            unzip -p "$RUNNER_TEMP/$variant.apk" "lib/x86/$library" > "$RUNNER_TEMP/$variant.so"
           done
-          if cmp -s "$RUNNER_TEMP/baseline.so" "$RUNNER_TEMP/optimized.so"; then
+          if cmp -s "$RUNNER_TEMP/${variants[0]}.so" "$RUNNER_TEMP/${variants[1]}.so"; then
             echo 'Both builds packaged the same FreeRDP library'
             exit 1
           fi
@@ -79,7 +88,7 @@ jobs:
             fi
             sleep 2
           done
-      - name: Compare native builds with and without concurrent screenshots
+      - name: Compare both native builds on the same Android TV emulator
         run: |
           bash tools/rdp-lab/benchmark-ci.sh
       - name: Gather diagnostics
