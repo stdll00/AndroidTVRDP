@@ -1,6 +1,8 @@
 # AndroidTVRDP product specification
 
-Draft 1 · Design only · No device has passed qualification yet.
+Development specification · No device has passed qualification yet.
+
+The TV APK must work as a standalone RDP client. It includes the RDP engine and connects directly to a reachable RDP server without a relay or companion app.
 
 A player on a sofa can open a saved Windows desktop, play a keyboard-controlled game and disconnect using only the supplied TV remote. The PC runs the game inside the RDP session. The first supported network is a trusted home LAN.
 

@@ -1,6 +1,8 @@
 # AndroidTVRDP
 
-A [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) client for playing Windows games with a TV remote. The priority devices are the Aladdin X2 Plus on Android 9 and the third-generation Fire TV Cube.
+A standalone Remote Desktop (RDP) client for Android TV and Fire TV. The APK includes [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) and connects directly to an RDP server. Install the APK on the TV, enable Remote Desktop on a supported PC and add the PC in the app. No companion app, relay, Docker container or separate FreeRDP installation is required.
+
+The client opens the remote desktop. Gaming with a TV remote is a primary use case. The current in-session controls cover arrows, Enter and Escape. Applications requiring mouse input or full keyboard typing need additional controls. The priority devices are the Aladdin X2 Plus on Android 9 and the third-generation Fire TV Cube.
 
 **Development build.** The app targets Android 9 (API 28) and includes a TV profile editor, certificate verification, password storage and remote input. The signed release requires qualification on both target devices.
 
@@ -8,7 +10,7 @@ A [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) client for playing W
 - [Technical design](DESIGN.md) maps the TV UI to FreeRDP, explains the API 28 compatibility work and defines input, security and media behavior.
 - [APK delivery](RELEASE.md) documents GitHub Actions, signing, device qualification and publishing through GitHub Releases.
 
-In the proposed default layout, the D-pad sends arrow keys, Select sends Enter, a short Back sends Escape and holding Back opens local session controls. Games must accept keyboard input and run inside a Windows RDP session.
+In the default layout, the D-pad sends arrow keys, Select sends Enter, a short Back sends Escape and holding Back opens local session controls. Games must accept keyboard input and run inside a Windows RDP session.
 
 To open a particular PC when launching the app from the TV home screen, edit its profile, select **Connect to this PC when the app starts**, and save. Only one PC can be selected at a time. A new app launch connects immediately when the server is trusted and the login is saved. Otherwise, the app opens that PC's connection screen. Cancel returns to the connection list. To turn startup connection off, clear the same checkbox and save.
 
