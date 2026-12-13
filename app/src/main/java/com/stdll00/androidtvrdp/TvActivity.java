@@ -31,6 +31,9 @@ import android.widget.Toast;
 
 import com.freerdp.freerdpcore.services.LibFreeRDP;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
@@ -138,7 +141,7 @@ public final class TvActivity extends Activity {
         for (Profiles.Profile profile : saved) {
             ui.gap(list, focus == null ? 18 : 10);
             View connect = ui.profile(list, profile, profiles.startsOnLaunch(profile),
-                    () -> connectPrompt(profile), () -> edit(profile));
+                    () -> connectPrompt(profile), () -> options(profile), () -> edit(profile));
             if (focus == null || profile.id.equals(preferredProfile)) {
                 focus = connect;
             }
@@ -149,6 +152,85 @@ public final class TvActivity extends Activity {
         ui.gap(list, 16);
         ui.hints(page);
         (focus == null ? add : focus).requestFocus();
+    }
+
+    private final class SessionOptions {
+        private final Profiles.Profile draft = new Profiles.Profile();
+        private final Button resolution;
+        private final Switch inputFirst, avc420, sound, showLatency, logLatency, alternate, startOnLaunch;
+
+        SessionOptions(LinearLayout parent, Profiles.Profile original) {
+            if (original != null) {
+                draft.resolution = original.resolution;
+            } else if (Resolution.isUhd(getWindowManager().getDefaultDisplay().getMode())) {
+                draft.resolution = Resolution.UHD;
+            }
+            resolution = ui.button(parent, R.string.resolution, R.drawable.ic_pc, null);
+            resolution.setText(resolutionLabel(draft));
+            resolution.setOnClickListener(view -> chooseResolution(draft, resolution));
+            ui.gap(parent, 7);
+            inputFirst = ui.toggle(parent, R.string.input_first, original != null && original.inputFirst);
+            avc420 = ui.toggle(parent, R.string.avc, original != null && original.avc420);
+            sound = ui.toggle(parent, R.string.sound, original == null || original.sound);
+            showLatency = ui.toggle(parent, R.string.hud, original != null && original.showLatency);
+            logLatency = ui.toggle(parent, R.string.log_latency, original == null || original.logLatency);
+            alternate = ui.toggle(parent, R.string.hold, original != null && original.holdSelect);
+            startOnLaunch = ui.toggle(parent, R.string.startup, original != null && profiles.startsOnLaunch(original));
+        }
+
+        void save(Profiles.Profile p) {
+            p.resolution = draft.resolution;
+            p.inputFirst = inputFirst.isChecked();
+            p.avc420 = avc420.isChecked();
+            p.sound = sound.isChecked();
+            p.showLatency = showLatency.isChecked();
+            p.logLatency = logLatency.isChecked();
+            p.holdSelect = alternate.isChecked();
+            profiles.save(p);
+            profiles.setStartOnLaunch(p, startOnLaunch.isChecked());
+        }
+    }
+
+    private void options(Profiles.Profile profile) {
+        editing = true;
+        preferredProfile = profile.id;
+        LinearLayout page = ui.screen(false);
+        LinearLayout body = ui.body(page, getString(R.string.options_for, profile.label));
+        SessionOptions settings = new SessionOptions(ui.pane(body, R.string.options), profile);
+        ui.gap(body, 24);
+        LinearLayout history = ui.pane(body, R.string.history);
+        history.addView(ui.text(getString(R.string.history_help), 15, TvUi.MUTED));
+        ui.gap(history, 10);
+        LinearLayout entries = ui.column();
+        history.addView(entries);
+        JSONArray recent = profiles.history(profile);
+        for (int i = 0; i < recent.length(); i++) {
+            JSONObject entry = recent.optJSONObject(i);
+            if (entry != null) {
+                ui.historyItem(entries, LatencyLog.describe(this, entry));
+            }
+        }
+        LinearLayout actions = ui.actions(page);
+        Button save = ui.button(actions, R.string.save, 0, () -> {
+            settings.save(profile);
+            showProfiles(null);
+        });
+        ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
+        TextView empty = ui.text(getString(R.string.history_empty), 16, TvUi.WHITE);
+        if (entries.getChildCount() == 0) {
+            entries.addView(empty);
+        } else {
+            Button clear = ui.button(actions, R.string.history_clear, 0, null);
+            clear.setOnClickListener(v -> confirm(getString(R.string.history_clear),
+                    getString(R.string.history_confirm), () -> {
+                        profiles.clearHistory(profile);
+                        entries.removeAllViews();
+                        entries.addView(empty);
+                        clear.setVisibility(View.GONE);
+                        save.requestFocus();
+                    }));
+        }
+        settings.resolution.requestFocus();
     }
 
     private void edit(Profiles.Profile original) {
@@ -173,20 +255,7 @@ public final class TvActivity extends Activity {
                 InputType.TYPE_CLASS_TEXT);
         EditText domain = ui.field(details, R.string.domain, original == null ? "" : original.domain,
                 InputType.TYPE_CLASS_TEXT);
-        if (original != null) {
-            p.resolution = original.resolution;
-        } else if (Resolution.isUhd(getWindowManager().getDefaultDisplay().getMode())) {
-            p.resolution = Resolution.UHD;
-        }
-        Button resolution = ui.button(options, R.string.resolution, R.drawable.ic_pc, null);
-        resolution.setText(resolutionLabel(p));
-        resolution.setOnClickListener(view -> chooseResolution(p, resolution));
-        ui.gap(options, 7);
-        Switch startOnLaunch = ui.toggle(options, R.string.startup, original != null && profiles.startsOnLaunch(original));
-        Switch sound = ui.toggle(options, R.string.sound, original == null || original.sound);
-        Switch inputFirst = ui.toggle(options, R.string.input_first, original != null && original.inputFirst);
-        Switch avc420 = ui.toggle(options, R.string.avc, original != null && original.avc420);
-        Switch alternate = ui.toggle(options, R.string.hold, original != null && original.holdSelect);
+        SessionOptions settings = new SessionOptions(options, original);
         Switch tls = ui.toggle(options, R.string.tls, original != null && original.tlsOnly);
         LinearLayout actions = ui.actions(page);
         Button save = ui.button(actions, R.string.save, 0, () -> {
@@ -212,10 +281,6 @@ public final class TvActivity extends Activity {
             p.label = value(label).isEmpty() ? p.host : value(label);
             p.domain = value(domain);
             p.user = value(user);
-            p.avc420 = avc420.isChecked();
-            p.inputFirst = inputFirst.isChecked();
-            p.sound = sound.isChecked();
-            p.holdSelect = alternate.isChecked();
             p.tlsOnly = tls.isChecked();
             if (!p.tlsOnly && p.user.isEmpty()) {
                 user.setError(getString(R.string.bad_user));
@@ -223,15 +288,14 @@ public final class TvActivity extends Activity {
                 return;
             }
             if (original != null) {
-                p.showLatency = original.showLatency;
                 if (p.sameAccount(original)) {
                     p.pin = original.pin;
                 } else {
                     profiles.forget(original);
+                    profiles.clearHistory(original);
                 }
             }
-            profiles.save(p);
-            profiles.setStartOnLaunch(p, startOnLaunch.isChecked());
+            settings.save(p);
             preferredProfile = p.id;
             showProfiles(null);
         });
@@ -254,7 +318,7 @@ public final class TvActivity extends Activity {
                 }));
         }
         ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
-        ui.linkFields(new EditText[] {label, host, port, user, domain}, resolution, save);
+        ui.linkFields(new EditText[] {label, host, port, user, domain}, settings.resolution, save);
         label.requestFocus();
     }
 
@@ -431,7 +495,7 @@ public final class TvActivity extends Activity {
         ui.button(list, R.string.cancel, 0, this::closeConnection).requestFocus();
         boolean benchmarkFrames = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
                 && getIntent().getBooleanExtra("rdp_benchmark_frames", false);
-        desktop = new DesktopView(this, benchmarkFrames, current.profile.resolution == Resolution.UHD);
+        desktop = new DesktopView(this, benchmarkFrames, current.profile.resolution == Resolution.UHD, current.log);
         current.benchmarkFrames = benchmarkFrames;
         try {
             if (current.camera && !LibFreeRDP.supportsCamera()) {
@@ -680,6 +744,7 @@ public final class TvActivity extends Activity {
     private final class Request implements LibFreeRDP.Listener {
         private final Profiles.Profile profile;
         private final boolean remember;
+        private final LatencyLog log;
         private boolean benchmarkFrames;
         private char[] password;
         private boolean mic;
@@ -694,6 +759,7 @@ public final class TvActivity extends Activity {
 
         Request(Profiles.Profile profile, char[] password, boolean remember, boolean mic, boolean camera) {
             this.profile = profile;
+            this.log = profile.logLatency ? new LatencyLog() : null;
             this.password = password;
             this.remember = remember;
             this.mic = mic;
@@ -824,6 +890,9 @@ public final class TvActivity extends Activity {
         @Override
         public void networkRtt(long millis) {
             rtt = new RttSample(millis, SystemClock.elapsedRealtime());
+            if (log != null) {
+                log.networkRtt(millis);
+            }
         }
 
         @Override
@@ -843,11 +912,21 @@ public final class TvActivity extends Activity {
                 }
             }
             clearSecret();
+            if (log != null) {
+                log.start(profile.showLatency);
+            }
             enterDesktop();
+        }
+
+        private void finishLog() {
+            if (log != null) {
+                log.finish(profiles, profile, avcDecoder, mic, camera);
+            }
         }
 
         @Override
         public void finished(String error) {
+            finishLog();
             dismissTrust();
             clearSecret();
             connection = null;
@@ -858,6 +937,7 @@ public final class TvActivity extends Activity {
         }
 
         void cancel() {
+            finishLog();
             cancelled = true;
             CountDownLatch answer = trustDecision;
             if (answer != null) {

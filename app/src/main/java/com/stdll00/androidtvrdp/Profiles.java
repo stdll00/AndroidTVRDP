@@ -41,6 +41,7 @@ final class Profiles {
         boolean avc420;
         boolean inputFirst;
         boolean showLatency;
+        boolean logLatency = true;
         boolean sound = true;
         boolean holdSelect;
         boolean tlsOnly;
@@ -93,6 +94,7 @@ final class Profiles {
                 p.avc420 = data.optBoolean("avc420");
                 p.inputFirst = data.optBoolean("inputFirst");
                 p.showLatency = data.optBoolean("showLatency");
+                p.logLatency = data.optBoolean("logLatency", true);
                 p.sound = data.optBoolean("sound", true);
                 p.holdSelect = data.optBoolean("holdSelect");
                 p.tlsOnly = data.optBoolean("tlsOnly");
@@ -111,12 +113,36 @@ final class Profiles {
                 .put("label", p.label).put("host", p.host).put("port", p.port)
                 .put("user", p.user).put("domain", p.domain).put("pin", p.pin)
                 .put("desktopHeight", p.resolution.height).put("avc420", p.avc420).put("inputFirst", p.inputFirst)
-                .put("sound", p.sound)
+                .put("sound", p.sound).put("logLatency", p.logLatency)
                 .put("showLatency", p.showLatency).put("holdSelect", p.holdSelect).put("tlsOnly", p.tlsOnly);
             records.edit().putString("profile-" + p.id, data.toString()).apply();
         } catch (JSONException e) {
             throw new IllegalArgumentException("Invalid profile", e);
         }
+    }
+
+    JSONArray history(Profile p) {
+        try {
+            return new JSONArray(records.getString("latency-" + p.id, "[]"));
+        } catch (JSONException ignored) {
+            return new JSONArray();
+        }
+    }
+
+    void appendHistory(Profile p, JSONObject entry) {
+        JSONArray previous = history(p);
+        JSONArray recent = new JSONArray().put(entry);
+        for (int i = 0; i < previous.length() && recent.length() < 20; i++) {
+            JSONObject item = previous.optJSONObject(i);
+            if (item != null) {
+                recent.put(item);
+            }
+        }
+        records.edit().putString("latency-" + p.id, recent.toString()).apply();
+    }
+
+    void clearHistory(Profile p) {
+        records.edit().remove("latency-" + p.id).apply();
     }
 
     boolean hasPassword(Profile p) {
@@ -149,7 +175,7 @@ final class Profiles {
 
     void delete(Profile p) {
         forget(p);
-        SharedPreferences.Editor edit = records.edit().remove("profile-" + p.id);
+        SharedPreferences.Editor edit = records.edit().remove("profile-" + p.id).remove("latency-" + p.id);
         if (startsOnLaunch(p)) {
             edit.remove(STARTUP_PROFILE);
         }

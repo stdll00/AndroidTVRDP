@@ -20,6 +20,8 @@ final class DesktopView extends View {
     private final Rect destination = new Rect();
     private final boolean benchmarkFrames;
     private final boolean uhd;
+    private final LatencyLog log;
+    private long firstDamage;
     private SurfaceHolder output;
     private Bitmap bitmap;
     private boolean dirty;
@@ -30,10 +32,11 @@ final class DesktopView extends View {
     private long benchmarkDamage;
     private long benchmarkCopied;
 
-    DesktopView(Context context, boolean benchmarkFrames, boolean uhd) {
+    DesktopView(Context context, boolean benchmarkFrames, boolean uhd, LatencyLog log) {
         super(context);
         this.benchmarkFrames = benchmarkFrames;
         this.uhd = uhd;
+        this.log = log;
         setFocusable(true);
         setFocusableInTouchMode(true);
     }
@@ -92,13 +95,16 @@ final class DesktopView extends View {
     }
 
     void update(long handle, int x, int y, int width, int height) {
-        long received = benchmarkFrames ? System.nanoTime() : 0;
+        long received = benchmarkFrames || log != null ? System.nanoTime() : 0;
         synchronized (frames) {
             if (bitmap == null || width <= 0 || height <= 0 || x < 0 || y < 0
                     || width > bitmap.getWidth() - x || height > bitmap.getHeight() - y) {
                 return;
             }
             if (LibFreeRDP.copyDamage(handle, bitmap, x, y, width, height)) {
+                if (!dirty) {
+                    firstDamage = received;
+                }
                 dirty = true;
                 if (benchmarkFrames && benchmarkPress != 0 && received >= benchmarkPress
                         && benchmarkDamage == 0) {
@@ -151,6 +157,9 @@ final class DesktopView extends View {
                 lastFrame = System.nanoTime();
                 if (benchmarkFrames) {
                     recordBenchmarkFrame(lastFrame);
+                }
+                if (log != null) {
+                    log.drawn(lastFrame - firstDamage, bitmap.getWidth(), bitmap.getHeight());
                 }
                 presented++;
                 dirty = false;

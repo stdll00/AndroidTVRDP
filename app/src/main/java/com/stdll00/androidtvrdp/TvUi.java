@@ -217,7 +217,8 @@ final class TvUi {
     Button button(LinearLayout parent, int label, int icon, Runnable action) {
         Button button = new Button(activity);
         button.setText(label);
-        boolean destructive = label == R.string.delete || label == R.string.stop || label == R.string.disconnect;
+        boolean destructive = label == R.string.delete || label == R.string.stop
+                || label == R.string.disconnect || label == R.string.history_clear;
         styleButton(button, icon, destructive ? DANGER : WHITE);
         if (action != null) {
             button.setOnClickListener(view -> action.run());
@@ -307,7 +308,17 @@ final class TvUi {
         return field;
     }
 
-    View profile(LinearLayout parent, Profiles.Profile profile, boolean startup, Runnable open, Runnable edit) {
+    void historyItem(LinearLayout parent, String label) {
+        TextView view = text(label, 15, WHITE);
+        decorate(view, false);
+        view.setTextColor(foreground(WHITE));
+        view.setLineSpacing(dp(3), 1);
+        parent.addView(view);
+        gap(parent, 8);
+    }
+
+    View profile(LinearLayout parent, Profiles.Profile profile, boolean startup,
+                 Runnable open, Runnable options, Runnable edit) {
         LinearLayout row = row();
         LinearLayout connect = row();
         decorate(connect, false);
@@ -336,6 +347,10 @@ final class TvUi {
         labels.addView(address);
         connect.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         row.addView(connect, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        Button settings = button(row, R.string.quick_options, 0, options);
+        settings.setContentDescription(activity.getString(R.string.options_for, profile.label));
+        settings.setPadding(dp(10), 0, dp(10), 0);
+        settings.getLayoutParams().height = MATCH_PARENT;
         gap(row, 8);
         ImageView pencil = new ImageView(activity);
         decorate(pencil, false);

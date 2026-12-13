@@ -43,17 +43,20 @@ sys.stdout.buffer.write(ET.tostring(prefs, encoding="utf-8", xml_declaration=Tru
 PY
 launch
 shot desktops
-key DPAD_RIGHT DPAD_CENTER
+key DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
 shot editor
 key DPAD_RIGHT
+shot editor-options
+key BACK
+key DPAD_RIGHT DPAD_CENTER
 shot options
 key DPAD_CENTER
 shot resolutions
 key DPAD_DOWN DPAD_CENTER
 shot uhd
-# Return to the first field and navigate to the fixed Save action.
-key DPAD_LEFT
-key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+# Enable input priority and save using only the D-pad.
+key DPAD_DOWN DPAD_CENTER
+key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
 shot save
 key DPAD_CENTER
 shot saved
@@ -64,6 +67,8 @@ import xml.etree.ElementTree as ET
 prefs = ET.parse(sys.stdin)
 profile = json.loads(prefs.find(".//string[@name=\"profile-Gaming PC\"]").text)
 assert profile["desktopHeight"] == 2160
+assert profile["inputFirst"] and profile["logLatency"] and not profile["showLatency"]
+assert not profile["avc420"] and not profile["sound"]
 '
 key DPAD_CENTER
 sleep 1
@@ -79,3 +84,28 @@ adb shell rm -f /sdcard/controls.xml
 adb shell uiautomator dump /sdcard/controls.xml || adb shell test -s /sdcard/controls.xml
 adb shell cat /sdcard/controls.xml > "$REPORT/controls.xml"
 grep -q '3840 × 2160' "$REPORT/controls.xml"
+# Disconnect from the session menu and check that recording works without the HUD.
+key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+sleep 2
+key DPAD_RIGHT DPAD_CENTER
+shot history
+adb shell run-as "$package" cat shared_prefs/profiles.xml | python3 -c '
+import json
+import sys
+import xml.etree.ElementTree as ET
+prefs = ET.parse(sys.stdin)
+history = json.loads(prefs.find(".//string[@name=\"latency-Gaming PC\"]").text)
+assert len(history) == 1
+entry = history[0]
+print(entry)
+assert entry["desktopHeight"] == entry["height"] == 2160 and entry["width"] == 3840
+assert entry["inputFirst"] and not entry["hudAtStart"]
+assert entry["draws"] >= 2 and entry["drawMaxMs"] >= entry["drawAvgMs"] > 0
+assert (entry["rttCount"] > 0) == ("rttAvgMs" in entry)
+assert not {"host", "user", "pin", "password", "domain", "label"}.intersection(entry)
+assert prefs.find(".//string[@name=\"latency-Studio\"]") is None
+'
+adb shell uiautomator dump /sdcard/history.xml || adb shell test -s /sdcard/history.xml
+adb shell cat /sdcard/history.xml > "$REPORT/history.xml"
+grep -q 'RDP RTT' "$REPORT/history.xml"
+grep -q 'updates/s' "$REPORT/history.xml"
