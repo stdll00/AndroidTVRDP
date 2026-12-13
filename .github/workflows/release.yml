@@ -58,6 +58,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           ./gradlew --no-daemon "-PandroidTvRdpVersionName=${TAG#v}" :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
+          python3 tools/check-apk.py app/build/outputs/apk/release/app-release-unsigned.apk "$ANDROID_HOME/ndk/29.0.13113456"
           mkdir unsigned
           cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned/app-release-unsigned.apk
           cd unsigned

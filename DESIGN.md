@@ -1,6 +1,8 @@
 # Android TV client design
 
-Proposed architecture for [the product specification](SPEC.md). All validation below is pending. No Android project or native binaries are included yet.
+The [product specification](SPEC.md) targets a standalone Android APK. The app connects directly to the host through FreeRDP and its bundled native dependencies. The Docker server and Android emulator are test fixtures. Device qualification is pending.
+
+Both debug CI and the release build check the APK for 32-bit and 64-bit ARM libraries, their ELF architectures, linked library names and required symbol names against the API 28 NDK stubs. This static check cannot verify runtime loading, negotiated channels, hardware or authentication. See the [lab results](tools/rdp-lab/RESULTS.md) for test coverage.
 
 ## Upstream boundary and first decision
 
@@ -8,7 +10,7 @@ Use FreeRDP master as the source, pinned for this review to [b0347955](https://g
 
 | Evidence at the reviewed revision | Consequence |
 | --- | --- |
-| [Android build defaults](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/client/Android/Studio/build.gradle) set MIN_API to 29 by default. [Modules](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/client/Android/Studio/settings.gradle) separate the app and core. | Build a separate Kotlin TV app with a narrow adapter over freeRDPCore. Start with MIN_API=28 and check the complete dependency graph. |
+| [Android build defaults](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/client/Android/Studio/build.gradle) set MIN_API to 29 by default. [Modules](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/client/Android/Studio/settings.gradle) separate the app and core. | Use a Java TV activity with a narrow adapter over the freeRDPCore JNI bridge. Start with MIN_API=28 and check the complete dependency graph. |
 | [LibFreeRDP.java](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/services/LibFreeRDP.java) exposes session, bitmap, input, authentication and certificate hooks. Its argument builder handles passwords and an accept-all setting. | Keep upstream JNI package names. Isolate mobile settings and replace argument construction with a typed allowlist and a private authentication callback. |
 | [Android JNI](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c) converts virtual keys to scan codes and queues events. | Supply Windows virtual keys. Verify extended arrows on the host before optimizing input. |
 | [Camera backend](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/channels/rdpecam/client/android/CMakeLists.txt) uses Camera2 NDK. [Playback](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/channels/rdpsnd/client/CMakeLists.txt) and [recording](https://github.com/FreeRDP/FreeRDP/blob/b0347955f4a32dd17f0622cfb2021db4b4bb73c3/channels/audin/client/CMakeLists.txt) offer conditional AAudio and OpenSL ES builds. | Test compiled features, enumerated devices, server negotiation and actual media independently. |
@@ -21,7 +23,7 @@ Use FreeRDP master as the source, pinned for this review to [b0347955](https://g
 - **Profile store** — app-private profile metadata plus a separate encrypted secret record. No shared external storage. UI receives a saved flag only.
 - **Session controller** — one active connection and one serialized lifecycle owner. The UI sends intents and receives immutable states. A worker handles blocking native calls. Native callbacks post results tagged with a session generation. Discard stale results. A trust or authentication prompt waits on a cancellable response off the UI thread, with timeout and a separate cancellation path.
 - **FreeRDP adapter** — owns the native instance, validated options, authentication, certificate decisions and channel registration. Deliver ordered key transitions through the native event queue independently of frame scheduling. Stop producers, drain callbacks and join the worker before freeing the handle.
-- **Presentation** — update a persistent bitmap from damaged regions and present to a SurfaceView on a render worker. Merge pending damage until the next presentation. Synchronize bitmap access and invalidate old surfaces on recreation. Avoid full-frame allocation and unbounded queues. Keep UI overlays separate.
+- **Presentation** — FreeRDP copies changed regions into a persistent bitmap. The Android view schedules a redraw for the next display frame. Bitmap updates and drawing share a lock. The debug benchmark records the time spent waiting for that lock and copying, plus time to the matching draw call. Measure this path before considering a separate SurfaceView renderer.
 
 ### Connection flow
 
