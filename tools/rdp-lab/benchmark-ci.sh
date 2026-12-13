@@ -56,12 +56,14 @@ for variant in baseline optimized; do
         adb install -r "$RUNNER_TEMP/optimized.apk"
     fi
     log="$REPORT/$variant.log"
-    adb logcat -c
-    adb logcat -v raw -s RdpFrameTiming:I > "$log" &
-    draw_logger=$!
-    trap 'kill "$draw_logger" 2>/dev/null || true' EXIT
     adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER \
         -n "$activity" --ez rdp_benchmark_frames true
+    # Android 9 can retain buffered entries from the previous process after logcat -c.
+    pid="$(adb shell pidof "$package" | tr -d '\r')"
+    [[ "$pid" =~ ^[0-9]+$ ]]
+    adb logcat --pid="$pid" -v raw -s RdpFrameTiming:I > "$log" &
+    draw_logger=$!
+    trap 'kill "$draw_logger" 2>/dev/null || true' EXIT
 
     # Confirm startup connection. Only the first pass captures screenshots during taps.
     args=(--serial "$ANDROID_SERIAL" --taps 30 --warmup 5 --ready-timeout 40)

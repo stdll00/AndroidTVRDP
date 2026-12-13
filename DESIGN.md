@@ -17,6 +17,8 @@ Use FreeRDP master as the source, pinned for this review to [b0347955](https://g
 
 **Compatibility gate.** Build all native dependencies with the API 28 NDK platform for both ARM ABIs. Inspect merged manifests, transitive minimum SDKs, lint findings, dynamic dependencies and imported symbols. Exercise class loading, native initialization, TLS/NLA, first frame, six key events and sound on API 28. Guard newer APIs and provide older paths. Never force a manifest override to mask an incompatible library. If the UI or persistence dependencies block API 28, extract the JNI bridge into a minimal library with matching callbacks and patch native dependencies separately. If still blocked, document the specific dependency and evaluate a maintained earlier revision with security fixes before changing the baseline.
 
+The [Android input patch](app/src/main/cpp/android-input-first.patch) reorders the two checks after a worker wake. It checks for disconnect, drains queued Android input and then services transport events. This lets a queued key leave before a simultaneously ready graphics update is decoded. An update already being decoded still runs to completion. CMake applies the patch only to a build directory copy of the pinned JNI source. Review the patch when changing the submodule.
+
 ## Ownership and data flow
 
 - **TV shell** — one landscape activity, Android Views with deterministic D-pad focus, high contrast, overscan-safe margins and focus restoration by stable ID. Declare MAIN with LEANBACK_LAUNCHER and a regular launcher entry, banner and icon. Mark touchscreen, leanback, camera, autofocus and microphone hardware optional. Audit the merged manifest for inherited mobile services, permissions and exported components.

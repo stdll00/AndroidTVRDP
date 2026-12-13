@@ -1,5 +1,21 @@
 # Local lab results
 
+## Linux graphics comparison · December 13, 2026
+
+FreeRDP Shadow and xfreerdp3 3.15.0 ran on two 1280×720 Xvfb displays on the same cloud machine with the emulator stopped. The client used loopback TLS, a pinned certificate and `/network:lan`. Each row is a separate connection with five warm-up taps followed by 30 Right taps. The scene received all 175 presses and releases. Sampling ran from X11 key injection to the expected center color on the client display, with a 5 ms sleep between polls.
+
+| Requested client settings | Median | p95 |
+| --- | ---: | ---: |
+| `/gfx:AVC420:off,AVC444:off,RFX:off,progressive:off` | 139.7 ms | 524.3 ms |
+| `/gfx:RFX` | 238.3 ms | 777.4 ms |
+| `/bpp:16` | 412.6 ms | 929.9 ms |
+| `/bpp:32` | 207.5 ms | 565.3 ms |
+| `/gfx:AVC420` | 179.6 ms | 501.5 ms |
+
+These are requested settings. The test did not trace the codec used for each frame. The Linux client, shared CPU and flat color changes limit transfer to Android games. This single sweep gives little reason to force a 16-bit mode. Keep the 720p GFX default pending a moving-scene test on the target TVs.
+
+The current Android build disables FFmpeg, OpenH264 and the experimental MediaCodec backend. The upstream H.264 and AAC MediaCodec objects compiled separately for x86 API 28. Before enabling this backend, test a negotiated AVC session, frame delay under motion, audio and fallback on both ARM devices.
+
 ## GitHub Actions · December 13, 2026
 
 The [completed benchmark](https://github.com/stdll00/AndroidTVRDP/actions/runs/49060460427) used commit `6aedc55`. A standard Ubuntu 24.04 runner ran an Android 9 TV x86 emulator with KVM and SwiftShader. FreeRDP Shadow ran on the same host over loopback via ADB reverse. The RDP desktop was 1280×720. Audio, microphone and camera forwarding were disabled.

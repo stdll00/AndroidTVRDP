@@ -24,7 +24,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
-            if (providers.gradleProperty('optimizeDebugFreeRdp').getOrElse('false').toBoolean()) {
+            if (providers.gradleProperty('optimizeDebugFreeRdp').getOrElse('true').toBoolean()) {
                 externalNativeBuild {
                     cmake {
                         arguments '-DOPTIMIZE_DEBUG_FREERDP=ON'

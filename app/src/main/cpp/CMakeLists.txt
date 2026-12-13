@@ -58,11 +58,21 @@ foreach(dependency IN ITEMS crypto ssl uriparser)
   add_dependencies(${dependency}-runtime package-${dependency})
 endforeach()
 
+# Patch only the build-tree copy. Reconfigure when the bridge or patch changes.
+set(input_patch "${CMAKE_CURRENT_SOURCE_DIR}/android-input-first.patch")
+set(android_client "${bridge}/android_freerdp.c")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input_patch}" "${android_client}")
+find_program(PATCH_EXECUTABLE patch REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+execute_process(
+  COMMAND "${PATCH_EXECUTABLE}" --batch --forward --fuzz=0
+          -o "${CMAKE_CURRENT_BINARY_DIR}/android_freerdp.c" "${android_client}" -i "${input_patch}"
+  COMMAND_ERROR_IS_FATAL ANY)
+
 add_library(freerdp-android SHARED
   "${bridge}/android_cliprdr.c"
   "${bridge}/android_disp.c"
   "${bridge}/android_event.c"
-  "${bridge}/android_freerdp.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/android_freerdp.c"
   "${bridge}/android_jni_callback.c"
   "${bridge}/android_jni_utils.c"
   "${bridge}/android_rail.c"

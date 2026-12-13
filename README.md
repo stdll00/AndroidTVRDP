@@ -16,13 +16,13 @@ To open a particular PC when launching the app from the TV home screen, edit its
 
 ## Build and test
 
-Use JDK 17 and install Android SDK Platform 35, Build Tools 35.0.0, NDK 29.0.13113456 and CMake 4.1.2. The native build also uses Git, Perl, Make and pkg-config.
+Use JDK 17 and install Android SDK Platform 35, Build Tools 35.0.0, NDK 29.0.13113456 and CMake 4.1.2. The native build also uses Git, GNU patch, Perl, Make and pkg-config.
 
 ```sh
 git submodule update --init --recursive
 ./gradlew :app:assembleDebug
 ```
 
-The default debug APK contains both ARM ABIs. For an Android 9 TV x86 emulator, build with `-PandroidTvRdpDebugAbis=x86`. See the [local RDP lab](tools/rdp-lab/README.md) for a repeatable connection test and a latency measurement.
+The default debug APK contains both ARM ABIs. Debug builds use RelWithDebInfo for FreeRDP and its CMake dependencies. Pass `-PoptimizeDebugFreeRdp=false` to disable those optimizations when debugging native code. For an Android 9 TV x86 emulator, build with `-PandroidTvRdpDebugAbis=x86`. See the [local RDP lab](tools/rdp-lab/README.md) for a repeatable connection test and a latency measurement.
 
 The initial Android build uses the FreeRDP graphics pipeline and bitmap rendering. Camera and microphone requests require consent and available Android devices. Actual redirection, graphics performance, system IME behavior and remote events need testing on the target TVs.
