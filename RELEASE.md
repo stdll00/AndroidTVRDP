@@ -46,7 +46,7 @@ The root Gradle wrapper and `:app` module pin the SDK, NDK and CMake. The workfl
 
 Generate the production key offline once. Store an encrypted recovery copy separately and test recovery. Use a protected signing service or scoped environment secrets for the keystore, alias and passwords. Never commit key material, fall back to a debug key or print secrets. Use temporary restricted files, pass passwords through secret references and remove files even on failure.
 
-Run zipalign before apksigner. Verify alignment and run `apksigner verify --verbose --print-certs --min-sdk-version 28` on the final bytes. Require a valid v2 or later signature compatible with API 28 and compare the certificate digest to the approved fingerprint. Hash after signing. Publish the exact tested bytes without rebuilding.
+Run zipalign before apksigner. Verify alignment and run `apksigner verify --verbose --print-certs --min-sdk-version 28` on the final bytes. Check the v2 signature with a separate verification starting at API 24, since the API 28 check prefers v3. Compare the certificate digest to the approved fingerprint. Hash after signing. Publish the exact tested bytes without rebuilding.
 
 ### Device report and recovery
 

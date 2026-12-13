@@ -85,6 +85,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Install the pinned Android SDK packages
+        run: |
+          # sdkmanager can close its input after accepting the package licenses.
+          set +o pipefail
+          yes | sdkmanager --channel=3 'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.13113456' 'cmake;4.1.2'
       - name: Run Android checks and build the debug APK
         run: |
           test -x gradlew
