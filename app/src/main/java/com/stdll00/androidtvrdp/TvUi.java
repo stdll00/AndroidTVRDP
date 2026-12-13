@@ -10,7 +10,7 @@ import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
@@ -219,7 +219,9 @@ final class TvUi {
         button.setText(label);
         boolean destructive = label == R.string.delete || label == R.string.stop || label == R.string.disconnect;
         styleButton(button, icon, destructive ? DANGER : WHITE);
-        button.setOnClickListener(view -> action.run());
+        if (action != null) {
+            button.setOnClickListener(view -> action.run());
+        }
         boolean vertical = parent.getOrientation() == LinearLayout.VERTICAL;
         if (parent.getChildCount() > 0) {
             gap(parent, vertical ? 8 : 12);
@@ -244,13 +246,43 @@ final class TvUi {
         control.setTextColor(foreground(WHITE));
         control.setSwitchPadding(dp(10));
         int[] on = {android.R.attr.state_checked};
+        GradientDrawable track = box(WHITE, 0, 12);
+        track.setSize(dp(42), dp(22));
+        control.setTrackDrawable(track);
         control.setTrackTintList(new ColorStateList(new int[][] {on, DEFAULT},
-                new int[] {0xff7553cc, 0xff777286}));
+                new int[] {0xff6940c7, 0xff69667d}));
+        control.setSwitchMinWidth(dp(42));
+        GradientDrawable thumb = box(WHITE, 0, 12);
+        thumb.setSize(dp(18), dp(18));
+        control.setThumbDrawable(new android.graphics.drawable.InsetDrawable(thumb, dp(2)));
         control.setThumbTintList(ColorStateList.valueOf(WHITE));
         control.setChecked(checked);
         parent.addView(control);
         gap(parent, 7);
         return control;
+    }
+
+    // Single-line fields can consume D-pad keys even when the cursor cannot move.
+    void linkFields(EditText[] fields, View options, View action) {
+        for (int index = 0; index < fields.length; index++) {
+            EditText field = fields[index];
+            View above = index > 0 ? fields[index - 1] : null;
+            View below = index + 1 < fields.length ? fields[index + 1] : action;
+            field.setOnKeyListener((view, code, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    return below.requestFocus();
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_UP && above != null) {
+                    return above.requestFocus();
+                }
+                return code == KeyEvent.KEYCODE_DPAD_RIGHT && options.isEnabled()
+                        && field.getSelectionEnd() == field.length() && options.requestFocus();
+            });
+        }
+        options.setNextFocusLeftId(fields[0].getId());
     }
 
     EditText field(LinearLayout parent, int label, String value, int type) {

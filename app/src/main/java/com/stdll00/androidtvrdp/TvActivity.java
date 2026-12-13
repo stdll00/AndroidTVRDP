@@ -178,7 +178,7 @@ public final class TvActivity extends Activity {
         } else if (Resolution.isUhd(getWindowManager().getDefaultDisplay().getMode())) {
             p.resolution = Resolution.UHD;
         }
-        Button resolution = ui.button(options, R.string.resolution, R.drawable.ic_pc, () -> {});
+        Button resolution = ui.button(options, R.string.resolution, R.drawable.ic_pc, null);
         resolution.setText(resolutionLabel(p));
         resolution.setOnClickListener(view -> chooseResolution(p, resolution));
         ui.gap(options, 7);
@@ -189,7 +189,7 @@ public final class TvActivity extends Activity {
         Switch alternate = ui.toggle(options, R.string.hold, original != null && original.holdSelect);
         Switch tls = ui.toggle(options, R.string.tls, original != null && original.tlsOnly);
         LinearLayout actions = ui.actions(page);
-        ui.button(actions, R.string.save, 0, () -> {
+        Button save = ui.button(actions, R.string.save, 0, () -> {
             p.host = value(host).toLowerCase(Locale.ROOT);
             if (p.host.startsWith("[") && p.host.endsWith("]")) {
                 p.host = p.host.substring(1, p.host.length() - 1);
@@ -254,6 +254,7 @@ public final class TvActivity extends Activity {
                 }));
         }
         ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
+        ui.linkFields(new EditText[] {label, host, port, user, domain}, resolution, save);
         label.requestFocus();
     }
 
@@ -372,6 +373,7 @@ public final class TvActivity extends Activity {
             }
         });
         ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
+        ui.linkFields(new EditText[] {password}, mic.isEnabled() ? mic : camera, remember);
         if (saved || profile.tlsOnly) {
             connect.requestFocus();
         } else {

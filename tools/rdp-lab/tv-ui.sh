@@ -45,7 +45,7 @@ launch
 shot desktops
 key DPAD_RIGHT DPAD_CENTER
 shot editor
-key MOVE_END DPAD_RIGHT
+key DPAD_RIGHT
 shot options
 key DPAD_CENTER
 shot resolutions
