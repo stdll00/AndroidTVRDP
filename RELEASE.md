@@ -31,11 +31,19 @@ Commit and push each reviewed increment with its tests and update the evidence t
 | `apk-signing` environment | Download the unsigned artifact from the same run, check its hash, align and sign it, verify the APK and retain it with its SHA-256 checksum and signer fingerprint | Signing secrets only. No repository write or project build scripts |
 | `apk-release` environment | Recheck hashes and upload the signed APK, checksums and fingerprint to a draft release. Mark RC tags as prereleases | Contents write. No signing secrets |
 
-### Public test APKs
+### Automatic master test APKs
 
-Publish one universal ARM test APK with the package `com.stdll00.androidtvrdp.debug`. Input priority and AVC420 are independent connection settings in that APK. Use the existing test distribution key, whose fingerprint is recorded in [test-apk-signer.sha256](tools/test-apk-signer.sha256). The production release workflow uses its own signing credentials.
+Each push to `master` (including a merged pull request) has a separate run of [CI](.github/workflows/ci.yml). After checks pass, the workflow signs one universal ARM APK and publishes a [GitHub prerelease](https://github.com/stdll00/AndroidTVRDP/releases) named `master-<CI run number>-<short SHA>`. The package is `com.stdll00.androidtvrdp.debug`. The version code is 1000 plus the CI run number. Reruns keep their original number. Preserve this sequence if replacing the workflow. Production tags use the separate release workflow.
 
-After selecting the verified CI artifacts, run [sign-test-apks.sh](tools/sign-test-apks.sh) with the pinned Android Build Tools directory, the test keystore path, the password file path, a new output directory and the APK paths. The script verifies the expected package, Android API, ARM ABIs and certificate before writing the signed set. Generate checksums for the signed bytes and include the signer fingerprint and third-party notices with each test prerelease. Store the private key and its password outside the repository. If the key is unavailable, recover the original before distributing an update.
+Configure the repository Actions secret `TEST_APK_SIGNING` once with a GitHub CLI account that can write Actions secrets for `stdll00/AndroidTVRDP`. From the repository root, run the following command with the directory containing the existing `test-distribution.p12` and `keystore.pass` files.
+
+```sh
+tools/configure-test-signing.sh /path/to/private-signing-directory
+```
+
+The helper sends a single line containing the base64-encoded keystore, a colon and the password to `gh secret set` through standard input. Keep the signing directory private and outside the repository. The signing job checks the package, version code, API 28, both ARM ABIs and [pinned signing certificate](tools/test-apk-signer.sha256). Only the publish job receives write access. It checks the GitHub asset digests before publishing. Update [third-party notices](tools/THIRD-PARTY-NOTICES.txt) when changing dependency versions or their licenses.
+
+If the secret is missing, CI records a warning and skips distribution. After configuration, rerun the complete CI run for the affected push. If an upload fails, rerun the failed job to finish the draft. Published files are immutable. When several pushes build concurrently, use the highest successful CI run number for upgrades.
 
 Update an older Master or Input first test APK signed with the shared key in place to preserve settings. The old AVC420 preview used `com.stdll00.androidtvrdp.avc`. Recreate any profiles stored there in the unified app before removing the preview. An APK from before the signer was unified requires a one-time uninstall because its signer differs. Uninstalling removes the app's saved profiles.
 

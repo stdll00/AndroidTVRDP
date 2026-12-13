@@ -14,7 +14,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -95,11 +95,80 @@ jobs:
         run: |
           test -x gradlew
           test -s gradle/verification-metadata.xml
-          ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+          options=()
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/master ]]; then
+            options+=("-PandroidTvRdpVersionCode=$((1000 + GITHUB_RUN_NUMBER))")
+            options+=("-PandroidTvRdpVersionName=master.$GITHUB_RUN_NUMBER.${GITHUB_SHA:0:8}")
+          fi
+          ./gradlew --no-daemon "${options[@]}" :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
           python3 tools/check-apk.py app/build/outputs/apk/debug/app-debug.apk "$ANDROID_HOME/ndk/29.0.13113456"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: debug-apk
+          overwrite: true
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  sign-master:
+    name: Sign universal test APK
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'stdll00/AndroidTVRDP'
+    needs: android
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: debug-apk
+          path: input
+      - name: Install Android signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"'
+      - name: Sign with the shared test certificate
+        id: sign
+        env:
+          TEST_APK_SIGNING: ${{ secrets.TEST_APK_SIGNING }}
+        run: |
+          if [[ -z "$TEST_APK_SIGNING" ]]; then
+            echo "::warning::Release skipped. Set TEST_APK_SIGNING as documented in RELEASE.md and rerun CI."
+            echo 'APK publication is waiting for the TEST_APK_SIGNING secret. See RELEASE.md.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          tools/sign-master-apk.sh input/app-debug.apk
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: master-apk
+          path: signed/
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-master:
+    name: Publish master APK to GitHub Releases
+    needs: sign-master
+    if: needs.sign-master.outputs.signed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: master-apk
+          path: signed
+      - name: Verify release assets and publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: tools/publish-master-apk.sh signed
