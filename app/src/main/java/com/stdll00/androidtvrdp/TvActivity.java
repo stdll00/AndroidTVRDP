@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioDeviceInfo;
@@ -22,7 +21,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.CheckBox;
+import android.widget.Switch;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -44,7 +43,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 public final class TvActivity extends Activity {
-    private static final int ACCENT = 0xffa8dfff;
+    private final TvUi ui = new TvUi(this);
     private static final int MEDIA_REQUEST = 21;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final GameKeys keys = new GameKeys(main, new GameKeys.Sink() {
@@ -63,7 +62,7 @@ public final class TvActivity extends Activity {
     private LibFreeRDP connection;
     private DesktopView desktop;
     private FrameLayout sessionView;
-    private LinearLayout overlay;
+    private ScrollView overlay;
     private LatencyHud latencyHud;
     private boolean playing;
     private boolean editing;
@@ -101,128 +100,102 @@ public final class TvActivity extends Activity {
         startConnection();
     }
 
-    private int dp(int size) {
-        return Math.round(getResources().getDisplayMetrics().density * size);
-    }
-
-    private LinearLayout column() {
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        return list;
-    }
-
-    private TextView text(String value, int sp) {
-        TextView item = new TextView(this);
-        item.setText(value);
-        item.setTextColor(Color.WHITE);
-        item.setTextSize(sp);
-        item.setPadding(0, dp(6), 0, dp(6));
-        return item;
-    }
-
-    private LinearLayout page(String title) {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xff111a29);
-        LinearLayout list = column();
-        list.setPadding(dp(44), dp(24), dp(44), dp(28));
-        scroll.addView(list);
-        setContentView(scroll);
-        list.addView(text(title, 28));
-        return list;
-    }
-
-    private Button button(LinearLayout parent, String label, Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setTextColor(new ColorStateList(
-            new int[][] { { android.R.attr.state_focused }, {} },
-            new int[] { Color.BLACK, Color.WHITE }));
-        button.setBackgroundTintList(new ColorStateList(
-            new int[][] { { android.R.attr.state_focused }, {} },
-            new int[] { ACCENT, 0xff28374d }));
-        button.setFocusable(true);
-        button.setOnClickListener(view -> action.run());
-        parent.addView(button);
-        return button;
-    }
-
-    private CheckBox check(LinearLayout parent, String label, boolean checked) {
-        CheckBox control = new CheckBox(this);
-        control.setText(label);
-        control.setChecked(checked);
-        control.setFocusable(true);
-        control.setOnFocusChangeListener((view, focused) ->
-            view.setBackgroundColor(focused ? 0xff354d67 : Color.TRANSPARENT));
-        parent.addView(control);
-        return control;
-    }
-
-    private EditText field(LinearLayout parent, String label, String value, int type) {
-        EditText field = new EditText(this);
-        field.setHint(label);
-        field.setText(value);
-        field.setInputType(type);
-        field.setSingleLine(true);
-        field.setSaveEnabled(false);
-        field.setSelectAllOnFocus(true);
-        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-        parent.addView(field);
-        return field;
-    }
-
     private void showProfiles(String message) {
         if (isFinishing()) {
             return;
         }
         editing = false;
+        WindowManager.LayoutParams attributes = getWindow().getAttributes();
+        if (attributes.preferredDisplayModeId != 0) {
+            attributes.preferredDisplayModeId = 0;
+            getWindow().setAttributes(attributes);
+        }
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE
                 | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(0);
-        LinearLayout list = page("Remote desktops");
-        if (message != null && !message.isEmpty()) {
-            list.addView(text(message, 17));
+        List<Profiles.Profile> saved = profiles.list();
+        LinearLayout page = ui.screen(true);
+        LinearLayout list = ui.column();
+        ScrollView scroll = ui.scroll(list);
+        scroll.setFillViewport(true);
+        list.setGravity(Gravity.CENTER_VERTICAL);
+        int width = Math.round(getResources().getDisplayMetrics().widthPixels * 0.405f);
+        page.addView(scroll, new LinearLayout.LayoutParams(width, 0, 1));
+        ui.gap(list, 10);
+        list.addView(ui.title(getString(saved.isEmpty() ? R.string.welcome : R.string.desktops),
+                saved.isEmpty() ? 38 : 32));
+        if (saved.isEmpty()) {
+            ui.gap(list, 12);
+            TextView intro = ui.text(getString(R.string.intro), 18, TvUi.MUTED);
+            intro.setLineSpacing(ui.dp(3), 1);
+            list.addView(intro);
         }
-        Button focus = null;
-        for (Profiles.Profile profile : profiles.list()) {
-            Button connect = button(list, "Connect to " + profile.label, () -> connectPrompt(profile));
-            button(list, "Edit " + profile.label, () -> edit(profile));
+        if (!TextUtils.isEmpty(message)) {
+            ui.gap(list, 12);
+            list.addView(ui.text(message, 16, TvUi.DANGER));
+        }
+        View focus = null;
+        for (Profiles.Profile profile : saved) {
+            ui.gap(list, focus == null ? 18 : 10);
+            View connect = ui.profile(list, profile, profiles.startsOnLaunch(profile),
+                    () -> connectPrompt(profile), () -> edit(profile));
             if (focus == null || profile.id.equals(preferredProfile)) {
                 focus = connect;
             }
         }
-        Button add = button(list, "Add a connection", () -> edit(null));
+        ui.gap(list, saved.isEmpty() ? 18 : 6);
+        LinearLayout actions = ui.actions(list);
+        Button add = ui.button(actions, R.string.add, R.drawable.ic_plus, () -> edit(null));
+        ui.gap(list, 16);
+        ui.hints(page);
         (focus == null ? add : focus).requestFocus();
     }
 
     private void edit(Profiles.Profile original) {
         editing = true;
-        LinearLayout list = page(original == null ? "Add a connection" : "Edit " + original.label);
+        if (original != null) {
+            preferredProfile = original.id;
+        }
+        LinearLayout page = ui.screen(false);
+        LinearLayout body = ui.body(page, original == null ? getString(R.string.add)
+                : getString(R.string.edit, original.label));
+        LinearLayout details = ui.pane(body, R.string.details);
+        ui.gap(body, 24);
+        LinearLayout options = ui.pane(body, R.string.options);
         Profiles.Profile p = original == null ? new Profiles.Profile() : new Profiles.Profile(original.id);
-        EditText label = field(list, "Connection name", original == null ? "" : original.label, InputType.TYPE_CLASS_TEXT);
-        EditText host = field(list, "PC hostname or IP address", original == null ? "" : original.host,
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText port = field(list, "Port", original == null ? "3389" : Integer.toString(original.port),
-                InputType.TYPE_CLASS_NUMBER);
-        EditText user = field(list, "Username", original == null ? "" : original.user, InputType.TYPE_CLASS_TEXT);
-        EditText domain = field(list, "Domain (optional)", original == null ? "" : original.domain,
+        EditText label = ui.field(details, R.string.name, original == null ? "" : original.label,
                 InputType.TYPE_CLASS_TEXT);
-        CheckBox quality = check(list, "1080p desktop (default is 720p)", original != null && original.quality);
-        CheckBox avc420 = check(list, "H.264 AVC420 (experimental)", original != null && original.avc420);
-        CheckBox inputFirst = check(list, "Prioritize remote input (experimental)",
-                original != null && original.inputFirst);
-        CheckBox sound = check(list, "Play PC audio on the TV", original == null || original.sound);
-        CheckBox alternate = check(list, "Hold Select to open session controls", original != null && original.holdSelect);
-        CheckBox tls = check(list, "TLS-only server (local test servers)", original != null && original.tlsOnly);
-        CheckBox startOnLaunch = check(list, "Connect to this PC when the app starts",
-                original != null && profiles.startsOnLaunch(original));
-        button(list, "Save connection", () -> {
+        EditText host = ui.field(details, R.string.host, original == null ? "" : original.host,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText port = ui.field(details, R.string.port, original == null ? "3389" : Integer.toString(original.port),
+                InputType.TYPE_CLASS_NUMBER);
+        EditText user = ui.field(details, R.string.username, original == null ? "" : original.user,
+                InputType.TYPE_CLASS_TEXT);
+        EditText domain = ui.field(details, R.string.domain, original == null ? "" : original.domain,
+                InputType.TYPE_CLASS_TEXT);
+        if (original != null) {
+            p.resolution = original.resolution;
+        } else if (Resolution.isUhd(getWindowManager().getDefaultDisplay().getMode())) {
+            p.resolution = Resolution.UHD;
+        }
+        Button resolution = ui.button(options, R.string.resolution, R.drawable.ic_pc, () -> {});
+        resolution.setText(resolutionLabel(p));
+        resolution.setOnClickListener(view -> chooseResolution(p, resolution));
+        ui.gap(options, 7);
+        Switch startOnLaunch = ui.toggle(options, R.string.startup, original != null && profiles.startsOnLaunch(original));
+        Switch sound = ui.toggle(options, R.string.sound, original == null || original.sound);
+        Switch inputFirst = ui.toggle(options, R.string.input_first, original != null && original.inputFirst);
+        Switch avc420 = ui.toggle(options, R.string.avc, original != null && original.avc420);
+        Switch alternate = ui.toggle(options, R.string.hold, original != null && original.holdSelect);
+        Switch tls = ui.toggle(options, R.string.tls, original != null && original.tlsOnly);
+        LinearLayout actions = ui.actions(page);
+        ui.button(actions, R.string.save, 0, () -> {
             p.host = value(host).toLowerCase(Locale.ROOT);
             if (p.host.startsWith("[") && p.host.endsWith("]")) {
                 p.host = p.host.substring(1, p.host.length() - 1);
             }
             if (!validHost(p.host)) {
-                host.setError("Enter a hostname, IPv4 or IPv6 address.");
+                host.setError(getString(R.string.bad_host));
                 host.requestFocus();
                 return;
             }
@@ -232,21 +205,20 @@ public final class TvActivity extends Activity {
                     throw new NumberFormatException();
                 }
             } catch (NumberFormatException e) {
-                port.setError("Enter a port from 1 to 65535.");
+                port.setError(getString(R.string.bad_port));
                 port.requestFocus();
                 return;
             }
             p.label = value(label).isEmpty() ? p.host : value(label);
             p.domain = value(domain);
             p.user = value(user);
-            p.quality = quality.isChecked();
             p.avc420 = avc420.isChecked();
             p.inputFirst = inputFirst.isChecked();
             p.sound = sound.isChecked();
             p.holdSelect = alternate.isChecked();
             p.tlsOnly = tls.isChecked();
             if (!p.tlsOnly && p.user.isEmpty()) {
-                user.setError("Enter the remote account username.");
+                user.setError(getString(R.string.bad_user));
                 user.requestFocus();
                 return;
             }
@@ -264,24 +236,24 @@ public final class TvActivity extends Activity {
             showProfiles(null);
         });
         if (original != null) {
-            button(list, "Forget saved password", () -> {
+            ui.button(options, R.string.forget, 0, () -> {
                 profiles.forget(original);
-                Toast.makeText(this, "Saved password removed", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.forgot, Toast.LENGTH_SHORT).show();
             });
-            button(list, "Reset server certificate", () -> confirm("Reset server certificate?",
-                "Compare the server fingerprint again on your next connection.", () -> {
+            ui.button(options, R.string.reset, 0, () -> confirm(getString(R.string.reset_title),
+                getString(R.string.reset_help), () -> {
                     original.pin = "";
                     profiles.save(original);
                     profiles.forget(original);
-                    showProfiles("Server trust reset.");
+                    showProfiles(getString(R.string.reset_done));
                 }));
-            button(list, "Delete connection", () -> confirm("Delete " + original.label + "?",
-                "This removes the profile and its saved credentials.", () -> {
+            ui.button(options, R.string.delete, 0, () -> confirm(getString(R.string.delete_title, original.label),
+                getString(R.string.delete_help), () -> {
                     profiles.delete(original);
                     showProfiles(null);
                 }));
         }
-        button(list, "Back to connections", () -> showProfiles(null));
+        ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
         label.requestFocus();
     }
 
@@ -303,35 +275,70 @@ public final class TvActivity extends Activity {
 
     private void confirm(String title, String message, Runnable action) {
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setMessage(message)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue", (ignored, which) -> action.run()).show();
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+            .setNegativeButton(getString(R.string.cancel), null)
+            .setPositiveButton(getString(R.string.proceed), (ignored, which) -> action.run()).show();
+        ui.styleDialog(dialog);
+    }
+
+    private String resolutionLabel(Profiles.Profile profile) {
+        return getString(R.string.resolution) + "    " + getString(profile.resolution.description);
+    }
+
+    private void chooseResolution(Profiles.Profile profile, Button button) {
+        LinearLayout choices = ui.column();
+        choices.setPadding(ui.dp(22), ui.dp(18), ui.dp(22), ui.dp(18));
+        choices.addView(ui.title(getString(R.string.resolution), 22));
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(choices).create();
+        Button selected = null;
+        for (Resolution option : Resolution.values()) {
+            Button choice = ui.button(choices, option.description, 0, () -> {
+                profile.resolution = option;
+                button.setText(resolutionLabel(profile));
+                dialog.dismiss();
+            });
+            if (option == profile.resolution) {
+                selected = choice;
+            }
+        }
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawable(ui.box(0xff161425, 0, 16));
+        if (selected != null) {
+            selected.requestFocus();
+        }
     }
 
     private void connectPrompt(Profiles.Profile profile) {
         preferredProfile = profile.id;
         editing = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        LinearLayout list = page("Connect to " + profile.label);
+        LinearLayout page = ui.screen(false);
+        LinearLayout body = ui.body(page, getString(R.string.connect_to, profile.label));
+        LinearLayout details = ui.pane(body, R.string.signin);
+        ui.gap(body, 24);
+        LinearLayout capture = ui.pane(body, R.string.capture);
+        String account = profile.tlsOnly ? "" : profile.user + "  ·  ";
+        details.addView(ui.text(account + profile.endpoint() + "  ·  " + profile.resolution.label, 16, TvUi.WHITE));
+        ui.gap(details, 14);
         boolean saved = profiles.hasPassword(profile);
-        EditText password = field(list, saved ? "Leave blank to use saved password" : "Password", "",
+        LinearLayout credentials = ui.column();
+        details.addView(credentials);
+        EditText password = ui.field(credentials, R.string.password, "",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        CheckBox remember = check(list, "Remember password on this TV", saved);
-        if (profile.tlsOnly) {
-            password.setVisibility(View.GONE);
-            remember.setVisibility(View.GONE);
-            list.addView(text("TLS test mode uses no account credentials.", 15));
-        } else {
-            list.addView(text("Anyone who can access the TV app can use a saved login.", 15));
+        if (saved) {
+            password.setHint(R.string.saved);
         }
-        CheckBox mic = check(list, "Send TV microphone to the PC for this session", false);
-        CheckBox camera = check(list, "Send TV camera to the PC for this session", false);
+        Switch remember = ui.toggle(credentials, R.string.remember, saved);
+        credentials.setVisibility(profile.tlsOnly ? View.GONE : View.VISIBLE);
+        details.addView(ui.text(getString(profile.tlsOnly ? R.string.test_mode : R.string.warning), 15, TvUi.MUTED));
+        Switch mic = ui.toggle(capture, R.string.mic, false);
+        Switch camera = ui.toggle(capture, R.string.camera, false);
         mic.setEnabled(hasInput());
         camera.setEnabled(hasCamera());
         if (!mic.isEnabled() || !camera.isEnabled()) {
-            list.addView(text("Unavailable capture devices are disabled.", 15));
+            capture.addView(ui.text(getString(R.string.disabled), 15, TvUi.MUTED));
         }
-        Button connect = button(list, "Connect", () -> {
+        LinearLayout actions = ui.actions(page);
+        Button connect = ui.button(actions, R.string.connect, R.drawable.ic_arrow, () -> {
             CharSequence input = password.getText();
             char[] secret;
             if (input.length() == 0 && saved) {
@@ -341,7 +348,7 @@ public final class TvActivity extends Activity {
                 TextUtils.getChars(input, 0, input.length(), secret, 0);
             }
             if (!profile.tlsOnly && (secret == null || secret.length == 0)) {
-                password.setError("Enter the password for this account.");
+                password.setError(getString(R.string.bad_password));
                 password.requestFocus();
                 return;
             }
@@ -364,7 +371,7 @@ public final class TvActivity extends Activity {
                 requestPermissions(permissions.toArray(new String[0]), MEDIA_REQUEST);
             }
         });
-        button(list, "Back to connections", () -> showProfiles(null));
+        ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
         if (saved || profile.tlsOnly) {
             connect.requestFocus();
         } else {
@@ -396,6 +403,18 @@ public final class TvActivity extends Activity {
         }
     }
 
+    private LinearLayout statusPage(String message) {
+        LinearLayout page = ui.screen(false);
+        LinearLayout status = ui.column();
+        status.setGravity(Gravity.CENTER);
+        status.addView(ui.title(message, 27));
+        ui.gap(status, 16);
+        LinearLayout actions = ui.actions(status);
+        actions.setGravity(Gravity.CENTER);
+        page.addView(status, new LinearLayout.LayoutParams(-1, 0, 1));
+        return actions;
+    }
+
     private void startConnection() {
         Request current = request;
         if (current == null) {
@@ -406,16 +425,16 @@ public final class TvActivity extends Activity {
         playing = false;
         editing = false;
         swallowGestureRelease = false;
-        LinearLayout list = page("Connecting to " + current.profile.label);
-        button(list, "Cancel", this::closeConnection).requestFocus();
+        LinearLayout list = statusPage(getString(R.string.connecting, current.profile.label));
+        ui.button(list, R.string.cancel, 0, this::closeConnection).requestFocus();
         boolean benchmarkFrames = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
                 && getIntent().getBooleanExtra("rdp_benchmark_frames", false);
-        desktop = new DesktopView(this, benchmarkFrames);
+        desktop = new DesktopView(this, benchmarkFrames, current.profile.resolution == Resolution.UHD);
         current.benchmarkFrames = benchmarkFrames;
         try {
             if (current.camera && !LibFreeRDP.supportsCamera()) {
                 current.camera = false;
-                Toast.makeText(this, "Camera forwarding is unavailable in this build.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.no_camera), Toast.LENGTH_LONG).show();
             }
             connection = LibFreeRDP.connect(this, current.options(), current.profile.inputFirst, current);
         } catch (RuntimeException | LinkageError error) {
@@ -428,16 +447,21 @@ public final class TvActivity extends Activity {
 
     private void enterDesktop() {
         playing = true;
+        if (request.profile.resolution == Resolution.UHD) {
+            WindowManager.LayoutParams attributes = getWindow().getAttributes();
+            attributes.preferredDisplayModeId = Resolution.uhdModeId(getWindowManager().getDefaultDisplay());
+            getWindow().setAttributes(attributes);
+        }
         sessionView = new FrameLayout(this);
-        sessionView.addView(desktop, new FrameLayout.LayoutParams(-1, -1));
+        desktop.attachTo(sessionView);
         if (request.mic || request.camera) {
-            String sensors = (request.mic ? "Microphone" : "")
-                + (request.mic && request.camera ? " + " : "") + (request.camera ? "Camera" : "");
-            TextView capture = text(sensors + " permitted for this session", 14);
-            capture.setPadding(dp(12), dp(5), dp(12), dp(5));
-            capture.setBackgroundColor(0xff26364d);
+            String sensors = (request.mic ? getString(R.string.mic) : "")
+                + (request.mic && request.camera ? " + " : "") + (request.camera ? getString(R.string.camera) : "");
+            TextView capture = ui.text(getString(R.string.shared, sensors), 14, TvUi.WHITE);
+            capture.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
+            capture.setBackground(ui.box(0xeb302643, 0, 8));
             FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
-            badge.setMargins(0, dp(18), dp(18), 0);
+            badge.setMargins(0, ui.dp(18), ui.dp(18), 0);
             sessionView.addView(capture, badge);
         }
         latencyHud = null;
@@ -449,7 +473,7 @@ public final class TvActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         desktop.requestFocus();
-        Toast.makeText(this, request.profile.holdSelect ? "Hold Select for controls" : "Hold Back for controls",
+        Toast.makeText(this, request.profile.holdSelect ? getString(R.string.hold_select) : getString(R.string.hold_back),
                 Toast.LENGTH_SHORT).show();
     }
 
@@ -458,27 +482,30 @@ public final class TvActivity extends Activity {
             return;
         }
         keys.release();
-        overlay = column();
-        overlay.setPadding(dp(26), dp(18), dp(26), dp(18));
-        overlay.setBackgroundColor(0xff111a29);
-        overlay.addView(text("Session controls", 22));
+        LinearLayout controls = ui.column();
+        controls.setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(18));
+        overlay = ui.scroll(controls);
+        overlay.setBackground(ui.box(0xfa141124, 0xff665779, 18));
+        controls.addView(ui.title(getString(R.string.controls), 23));
+        ui.gap(controls, 7);
         String summary = desktop.summary();
         if (request.profile.avc420) {
             String decoder = request.avcDecoder;
-            summary += decoder == null ? "\nAVC420 requested" : "\nAVC420 · " + decoder;
+            summary += decoder == null ? "\n" + getString(R.string.requested) : "\nAVC420 · " + decoder;
         }
         if (request.profile.inputFirst) {
-            summary += "\nInput priority enabled";
+            summary += "\n" + getString(R.string.input_on);
         }
-        overlay.addView(text(summary, 14));
-        Button resume = button(overlay, "Resume", this::resumeDesktop);
-        button(overlay, request.profile.showLatency ? "Hide latency display" : "Show latency display",
-                this::toggleLatencyHud);
-        button(overlay, "Send Escape", () -> keys.tap(0x1B));
-        button(overlay, "Send Enter", () -> keys.tap(0x0D));
-        button(overlay, request.camera || request.mic
-            ? "Stop capture and disconnect" : "Disconnect", this::closeConnection);
-        FrameLayout.LayoutParams panel = new FrameLayout.LayoutParams(dp(400), -2, Gravity.CENTER);
+        controls.addView(ui.text(summary, 14, TvUi.MUTED));
+        Button resume = ui.button(controls, R.string.resume, R.drawable.ic_arrow, this::resumeDesktop);
+        ui.button(controls, request.profile.showLatency ? R.string.hide_latency : R.string.show_latency,
+                0, this::toggleLatencyHud);
+        ui.button(controls, R.string.escape, 0, () -> keys.tap(0x1B));
+        ui.button(controls, R.string.enter, 0, () -> keys.tap(0x0D));
+        ui.button(controls, request.camera || request.mic ? R.string.stop : R.string.disconnect,
+                0, this::closeConnection);
+        FrameLayout.LayoutParams panel = new FrameLayout.LayoutParams(ui.dp(410), -2, Gravity.CENTER);
+        panel.setMargins(ui.dp(24), ui.dp(22), ui.dp(24), ui.dp(22));
         sessionView.addView(overlay, panel);
         resume.requestFocus();
     }
@@ -499,10 +526,10 @@ public final class TvActivity extends Activity {
         latencyHud = new LatencyHud(request, desktop);
         latencyHud.setTextSize(14);
         latencyHud.setTextColor(Color.WHITE);
-        latencyHud.setBackgroundColor(0xdc111a29);
-        latencyHud.setPadding(dp(8), dp(4), dp(8), dp(4));
+        latencyHud.setBackground(ui.box(0xeb141124, 0, 8));
+        latencyHud.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
         FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
-        badge.setMargins(dp(18), dp(18), dp(18), 0);
+        badge.setMargins(ui.dp(18), ui.dp(18), ui.dp(18), 0);
         sessionView.addView(latencyHud, overlay == null ? sessionView.getChildCount()
                 : sessionView.indexOfChild(overlay), badge);
     }
@@ -640,7 +667,7 @@ public final class TvActivity extends Activity {
         if (connection != null) {
             connection.close();
             if (!isFinishing()) {
-                page("Disconnecting…");
+                statusPage(getString(R.string.disconnecting));
             }
         } else {
             request = null;
@@ -676,7 +703,8 @@ public final class TvActivity extends Activity {
             // GFX 8.1 advertises AVC420 explicitly. GFX 10+ can allow AVC444 too.
             String graphics = profile.avc420 ? "/gfx:AVC420,mask:0xfffffffc" : "/gfx:AVC420:off,AVC444:off";
             List<String> options = new ArrayList<>(Arrays.asList("androidtvrdp", "/v:" + profile.endpoint(),
-                profile.tlsOnly ? "/sec:tls" : "/sec:nla", profile.quality ? "/size:1920x1080" : "/size:1280x720",
+                profile.tlsOnly ? "/sec:tls" : "/sec:nla",
+                "/size:" + profile.resolution.width + "x" + profile.resolution.height,
                 "/network:lan", graphics, "-themes", "-wallpaper", "-menu-anims", "-clipboard",
                 "-auto-reconnect", "/log-level:WARN"));
             if (profile.sound) {
@@ -694,7 +722,7 @@ public final class TvActivity extends Activity {
         @Override
         public boolean verify(byte[] pem, String host, int port, int flags) {
             if (cancelled || flags != 0 || !profile.host.equalsIgnoreCase(host) || profile.port != port) {
-                reason = "Unexpected server endpoint.";
+                reason = getString(R.string.unexpected);
                 return false;
             }
             String fingerprint;
@@ -708,13 +736,13 @@ public final class TvActivity extends Activity {
                 }
                 fingerprint = hex.toString();
             } catch (Exception error) {
-                reason = "The server certificate could not be read.";
+                reason = getString(R.string.unreadable);
                 return false;
             }
             if (!profile.pin.isEmpty()) {
                 boolean matches = profile.pin.equals(fingerprint);
                 if (!matches) {
-                    reason = "Server certificate changed. Verify it with the PC before resetting trust in Edit.";
+                    reason = getString(R.string.changed);
                 } else {
                     accepted = fingerprint;
                 }
@@ -727,14 +755,14 @@ public final class TvActivity extends Activity {
                     answer.countDown();
                     return;
                 }
-                trustDialog = new AlertDialog.Builder(TvActivity.this).setTitle("Verify the PC")
-                    .setMessage(profile.endpoint() + "\n\nCompare the SHA-256 fingerprint on the PC.\n\n" + fingerprint)
-                    .setNegativeButton("Cancel", (dialog, which) -> answer.countDown())
-                    .setPositiveButton("Trust matching fingerprint", (dialog, which) -> {
+                trustDialog = new AlertDialog.Builder(TvActivity.this).setTitle(getString(R.string.verify))
+                    .setMessage(profile.endpoint() + "\n\n" + getString(R.string.compare) + "\n\n" + fingerprint)
+                    .setNegativeButton(getString(R.string.cancel), (dialog, which) -> answer.countDown())
+                    .setPositiveButton(getString(R.string.trust), (dialog, which) -> {
                         accepted = fingerprint;
                         answer.countDown();
                     }).setOnCancelListener(dialog -> answer.countDown()).show();
-                trustDialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+                ui.styleDialog(trustDialog);
             });
             try {
                 if (answer.await(60, TimeUnit.SECONDS) && !cancelled && fingerprint.equals(accepted)) {
@@ -746,7 +774,7 @@ public final class TvActivity extends Activity {
                 answer.countDown();
                 main.post(this::dismissTrust);
             }
-            reason = "The server fingerprint was not confirmed.";
+            reason = getString(R.string.untrusted);
             return false;
         }
 
@@ -809,7 +837,7 @@ public final class TvActivity extends Activity {
                 try {
                     profiles.remember(profile, password);
                 } catch (Exception error) {
-                    Toast.makeText(TvActivity.this, "Could not remember the password.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(TvActivity.this, getString(R.string.save_failed), Toast.LENGTH_LONG).show();
                 }
             }
             clearSecret();

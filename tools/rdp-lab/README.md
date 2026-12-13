@@ -47,3 +47,7 @@ An `rdp-bench-unified-*` tag checks all four switch combinations with one APK an
 Hold Back, or hold Select if configured, and choose **Show latency display**. The choice is saved per connection. Use **Hide latency display** to turn it off. **RDP RTT** is the latest round-trip time reported by the server. A dash means the server has sent no reading. An older reading shows its age. **Updates/s** counts desktop updates drawn by the Android app, so it can reach zero on a static screen. These values do not measure button-to-screen delay.
 
 The unified benchmark also enables the display on the profile with both experiments off and checks its text in the connected Android 9 emulator.
+
+## TV interface and UHD
+
+Push an `rdp-bench-unified-ui-*` tag to run the TV interface check. It captures the first launch, loads two legacy profiles on an Android 9 TV AVD, navigates the editor with remote keys and saves the 4K choice. The test opens a 3840 × 2160 Shadow desktop, checks on-screen responses to input and reads the desktop size in the session controls. The emulator output is 720p. Verify the physical panel resolution, refresh rate and input delay separately on the TV.

@@ -14,11 +14,12 @@
         android:banner="@drawable/tv_banner"
         android:icon="@drawable/tv_banner"
         android:label="Android TV RDP"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@style/TvTheme"
         android:enableOnBackInvokedCallback="false">
         <activity
             android:name="com.stdll00.androidtvrdp.TvActivity"
             android:exported="true"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

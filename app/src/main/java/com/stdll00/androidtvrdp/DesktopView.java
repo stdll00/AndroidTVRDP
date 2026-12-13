@@ -7,7 +7,10 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.util.Log;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
+import android.widget.FrameLayout;
 
 import com.freerdp.freerdpcore.services.LibFreeRDP;
 
@@ -16,6 +19,8 @@ final class DesktopView extends View {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Rect destination = new Rect();
     private final boolean benchmarkFrames;
+    private final boolean uhd;
+    private SurfaceHolder output;
     private Bitmap bitmap;
     private boolean dirty;
     private long lastFrame;
@@ -25,12 +30,38 @@ final class DesktopView extends View {
     private long benchmarkDamage;
     private long benchmarkCopied;
 
-    DesktopView(Context context, boolean benchmarkFrames) {
+    DesktopView(Context context, boolean benchmarkFrames, boolean uhd) {
         super(context);
         this.benchmarkFrames = benchmarkFrames;
+        this.uhd = uhd;
         setFocusable(true);
         setFocusableInTouchMode(true);
-        setBackgroundColor(Color.BLACK);
+    }
+
+    void attachTo(FrameLayout session) {
+        if (uhd) {
+            // A TV can composite its app UI at 1080p even in a 2160p display mode.
+            SurfaceView surface = new SurfaceView(getContext());
+            SurfaceHolder holder = surface.getHolder();
+            holder.setFixedSize(Resolution.UHD.width, Resolution.UHD.height);
+            holder.addCallback(new SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(SurfaceHolder holder) {
+                    output = holder;
+                }
+
+                @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                    invalidate();
+                }
+
+                @Override public void surfaceDestroyed(SurfaceHolder holder) {
+                    output = null;
+                }
+            });
+            session.addView(surface, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            setBackgroundColor(Color.BLACK);
+        }
+        session.addView(this, new FrameLayout.LayoutParams(-1, -1));
     }
 
     void benchmarkRightPress() {
@@ -85,16 +116,35 @@ final class DesktopView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (!uhd) {
+            drawDesktop(canvas);
+            return;
+        }
+        if (output == null || !output.getSurface().isValid()) {
+            return;
+        }
+        Canvas frame = output.lockHardwareCanvas();
+        if (frame != null) {
+            try {
+                frame.drawColor(Color.BLACK);
+                drawDesktop(frame);
+            } finally {
+                output.unlockCanvasAndPost(frame);
+            }
+        }
+    }
+
+    private void drawDesktop(Canvas canvas) {
         synchronized (frames) {
             if (bitmap == null) {
                 return;
             }
-            float scale = Math.min((float) getWidth() / bitmap.getWidth(),
-                    (float) getHeight() / bitmap.getHeight());
+            float scale = Math.min((float) canvas.getWidth() / bitmap.getWidth(),
+                    (float) canvas.getHeight() / bitmap.getHeight());
             int w = Math.round(scale * bitmap.getWidth());
             int h = Math.round(scale * bitmap.getHeight());
-            int left = (getWidth() - w) / 2;
-            int top = (getHeight() - h) / 2;
+            int left = (canvas.getWidth() - w) / 2;
+            int top = (canvas.getHeight() - h) / 2;
             destination.set(left, top, left + w, top + h);
             canvas.drawBitmap(bitmap, null, destination, paint);
             if (dirty) {
@@ -147,11 +197,11 @@ final class DesktopView extends View {
     String summary() {
         synchronized (frames) {
             if (bitmap == null) {
-                return "Waiting for the desktop";
+                return getResources().getString(R.string.waiting);
             }
             long idleMs = lastFrame == 0 ? 0 : (System.nanoTime() - lastFrame) / 1_000_000L;
-            return bitmap.getWidth() + " × " + bitmap.getHeight()
-                    + " · " + presented + " drawn updates · " + idleMs + " ms since last update";
+            return getResources().getString(R.string.frame_stats, bitmap.getWidth(), bitmap.getHeight(),
+                    presented, idleMs);
         }
     }
 }

@@ -21,7 +21,13 @@ for setting in window_animation_scale transition_animation_scale animator_durati
     adb shell settings put global "$setting" 0
 done
 
-docker run -d --name "$container" -e RDP_BENCH_MOTION="$motion" -p 127.0.0.1:3390:3389 androidtvrdp-lab
+geometry=1280x720
+if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-unified-ui-* ]]; then
+    geometry=3840x2160
+    motion=0
+fi
+docker run -d --name "$container" -e RDP_BENCH_MOTION="$motion" -e RDP_GEOMETRY="$geometry" \
+    -p 127.0.0.1:3390:3389 androidtvrdp-lab
 for attempt in {1..40}; do
     if fingerprint="$(docker exec "$container" openssl x509 \
         -in /home/lab/.config/freerdp/shadow/shadow.crt -noout -fingerprint -sha256 2>/dev/null)"; then
@@ -33,6 +39,10 @@ pin="$(printf '%s' "${fingerprint#*=}" | tr -d ':' | tr '[:upper:]' '[:lower:]')
 [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
 
 adb reverse tcp:3390 tcp:3390
+if [[ "$geometry" == 3840x2160 ]]; then
+    exec bash tools/rdp-lab/tv-ui.sh "$pin"
+fi
+
 write_profile() {
     adb shell run-as "$package" mkdir -p shared_prefs
     python3 - "$pin" "$1" <<'PY' | adb shell "run-as $package sh -c 'cat > shared_prefs/profiles.xml'"

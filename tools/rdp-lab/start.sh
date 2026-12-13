@@ -2,7 +2,7 @@
 set -euo pipefail
 
 export DISPLAY=:99
-Xvfb "$DISPLAY" -screen 0 1280x720x24 -nolisten tcp &
+Xvfb "$DISPLAY" -screen 0 "${RDP_GEOMETRY:-1280x720}x24" -nolisten tcp &
 screen=$!
 trap 'kill "$screen" 2>/dev/null || true' EXIT
 for attempt in {1..50}; do

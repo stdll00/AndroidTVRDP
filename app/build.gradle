@@ -14,8 +14,8 @@ android {
         applicationId 'com.stdll00.androidtvrdp'
         minSdk 28
         targetSdk 35
-        versionCode 2
-        versionName providers.gradleProperty('androidTvRdpVersionName').getOrElse('0.2.0-dev')
+        versionCode 3
+        versionName providers.gradleProperty('androidTvRdpVersionName').getOrElse('0.3.0-dev')
         ndk {
             abiFilters.addAll(debugAbis.getOrElse('arm64-v8a,armeabi-v7a').split(','))
         }
