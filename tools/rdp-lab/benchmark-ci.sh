@@ -2,6 +2,16 @@
 set -euo pipefail
 
 package=com.stdll00.androidtvrdp.debug
+variants=(baseline optimized)
+log_tags=(RdpFrameTiming:I RdpInput:I RdpCodec:I)
+motion=0
+taps=30
+warmup=5
+if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-unified-* ]]; then
+    variants=(gfx input-first avc420 combined)
+    motion=1
+    taps=15
+fi
 activity="$package/com.stdll00.androidtvrdp.TvActivity"
 container=tv-rdp-bench
 adb shell input keyevent 224
@@ -11,12 +21,6 @@ for setting in window_animation_scale transition_animation_scale animator_durati
     adb shell settings put global "$setting" 0
 done
 
-motion=0
-passes=(baseline optimized)
-if [[ "${GITHUB_REF_NAME:-}" == rdp-bench-input-* ]]; then
-    motion=1
-    passes=(upstream input-first input-first upstream)
-fi
 docker run -d --name "$container" -e RDP_BENCH_MOTION="$motion" -p 127.0.0.1:3390:3389 androidtvrdp-lab
 for attempt in {1..40}; do
     if fingerprint="$(docker exec "$container" openssl x509 \
@@ -29,9 +33,9 @@ pin="$(printf '%s' "${fingerprint#*=}" | tr -d ':' | tr '[:upper:]' '[:lower:]')
 [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
 
 adb reverse tcp:3390 tcp:3390
-adb install "$RUNNER_TEMP/${passes[0]}.apk"
-adb shell run-as "$package" mkdir -p shared_prefs
-python3 - "$pin" <<'PY' | adb shell "run-as $package sh -c 'cat > shared_prefs/profiles.xml'"
+write_profile() {
+    adb shell run-as "$package" mkdir -p shared_prefs
+    python3 - "$pin" "$1" <<'PY' | adb shell "run-as $package sh -c 'cat > shared_prefs/profiles.xml'"
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -44,7 +48,10 @@ profile = {
     "domain": "",
     "pin": sys.argv[1],
     "quality": False,
+    "avc420": sys.argv[2] in ("avc420", "combined"),
+    "inputFirst": sys.argv[2] in ("input-first", "combined"),
     "sound": False,
+    "showLatency": sys.argv[2] == "gfx",
     "holdSelect": False,
     "tlsOnly": True,
 }
@@ -53,42 +60,71 @@ ET.SubElement(prefs, "string", {"name": "profile-benchmark"}).text = json.dumps(
 ET.SubElement(prefs, "string", {"name": "startup-profile"}).text = "benchmark"
 sys.stdout.buffer.write(ET.tostring(prefs, encoding="utf-8", xml_declaration=True))
 PY
+}
 
 echo '### Android 9 TV loopback RDP, 720p, audio and capture devices off' >> "$GITHUB_STEP_SUMMARY"
 expected=0
-for index in "${!passes[@]}"; do
-    variant="${passes[$index]}"
-    if (( index > 0 )); then
-        adb shell am force-stop "$package"
-        adb install -r "$RUNNER_TEMP/$variant.apk"
-    fi
-    log="$REPORT/$index-$variant.log"
+for variant in "${variants[@]}"; do
+    adb shell am force-stop "$package"
+    case "$variant" in
+        gfx) adb install "$RUNNER_TEMP/unified.apk" ;;
+        baseline|optimized) adb install -r "$RUNNER_TEMP/$variant.apk" ;;
+    esac
+    write_profile "$variant"
+    log="$REPORT/$variant.log"
     adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER \
         -n "$activity" --ez rdp_benchmark_frames true
     # Android 9 can retain buffered entries from the previous process after logcat -c.
     pid="$(adb shell pidof "$package" | tr -d '\r')"
     [[ "$pid" =~ ^[0-9]+$ ]]
-    adb logcat --pid="$pid" -v raw -s RdpFrameTiming:I > "$log" &
+    adb logcat --pid="$pid" -v raw -s "${log_tags[@]}" > "$log" &
     draw_logger=$!
     trap 'kill "$draw_logger" 2>/dev/null || true' EXIT
 
-    # Only the compiler comparison includes a screenshot polling pass.
-    args=(--serial "$ANDROID_SERIAL" --taps 30 --warmup 5 --ready-timeout 40)
-    if (( ! motion )); then
+    args=(--serial "$ANDROID_SERIAL" --taps "$taps" --warmup "$warmup" --ready-timeout 40)
+    report_args=(--taps "$taps" --warmup "$warmup")
+    expected=$((expected + taps + warmup))
+    if (( motion )); then
+        report_args+=(--draw-only)
+    else
         python3 tools/rdp-lab/measure.py "${args[@]}" | tee "$REPORT/$variant-capture.txt"
-        expected=$((expected + 35))
+        expected=$((expected + taps + warmup))
     fi
     python3 tools/rdp-lab/measure.py "${args[@]}" --draw-log "$log"
+    if [[ "$variant" == gfx ]]; then
+        adb shell uiautomator dump /sdcard/rdp-hud.xml
+        adb shell cat /sdcard/rdp-hud.xml > "$REPORT/latency-hud.xml"
+        python3 - "$REPORT/latency-hud.xml" <<'PYTEST'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+texts = [node.get("text", "") for node in ET.parse(sys.argv[1]).iter("node")]
+assert any(re.fullmatch(r"RDP RTT (—|\d+ ms(?: \(\d+ s ago\))?)\s+·\s+\d+ updates/s", text)
+           for text in texts), texts
+PYTEST
+    fi
     kill "$draw_logger" || true
+    wait "$draw_logger" || true
     trap - EXIT
 
-    expected=$((expected + 35))
+    case "$variant" in
+        input-first|combined) grep -m 1 -Fx 'input-first' "$log" ;;
+        *) grep -m 1 -Fx 'standard' "$log" ;;
+    esac
+    case "$variant" in
+        avc420|combined) grep -m 1 -Fx 'AVC420 decoded with MediaCodec' "$log" ;;
+        *)
+            if grep -q -F 'AVC420 decoded with ' "$log"; then
+                echo 'The non-AVC mode unexpectedly decoded AVC420.'
+                exit 1
+            fi
+            ;;
+    esac
+
     docker logs "$container" > "$REPORT/server.log" 2>&1
     [[ "$(grep -c '^down Right ' "$REPORT/server.log")" == "$expected" ]]
     [[ "$(grep -c '^up Right$' "$REPORT/server.log")" == "$expected" ]]
-done
-
-for variant in "${passes[0]}" "${passes[1]}"; do
-    python3 tools/rdp-lab/report.py "$REPORT/"*-"$variant.log" | tee -a "$GITHUB_STEP_SUMMARY" > "$REPORT/$variant-summary.txt"
+    python3 tools/rdp-lab/report.py "$log" "${report_args[@]}" | tee -a "$GITHUB_STEP_SUMMARY" > "$REPORT/$variant-summary.txt"
     cat "$REPORT/$variant-summary.txt"
 done

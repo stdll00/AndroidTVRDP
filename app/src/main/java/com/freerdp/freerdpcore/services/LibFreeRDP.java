@@ -38,7 +38,7 @@ public final class LibFreeRDP {
         this.listener = listener;
     }
 
-    public static LibFreeRDP connect(Context context, String[] options, Listener listener) {
+    public static LibFreeRDP connect(Context context, String[] options, boolean inputFirst, Listener listener) {
         if (active != null) {
             throw new IllegalStateException("Wait for the previous session to close.");
         }
@@ -50,6 +50,7 @@ public final class LibFreeRDP {
             freerdp_free(handle);
             throw new IllegalStateException("FreeRDP rejected the connection configuration.");
         }
+        setInputPriority(handle, inputFirst);
         observeNetworkRtt(handle);
         LibFreeRDP connection = new LibFreeRDP(handle, listener);
         active = connection;
@@ -184,5 +185,7 @@ public final class LibFreeRDP {
     private static native boolean freerdp_update_graphics(long handle, Bitmap bitmap, int x, int y, int w, int h);
     private static native boolean requireCertificate(long handle);
     private static native void observeNetworkRtt(long handle);
+    private static native void setInputPriority(long handle, boolean enabled);
+    public static native String avc420Decoder(long handle);
     private static native void join(long handle);
 }

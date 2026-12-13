@@ -26,18 +26,18 @@ Commit and push each reviewed increment with its tests and update the evidence t
 
 | Trigger | Work | Access |
 | --- | --- | --- |
-| Pull request or push to `master` | Check whitespace, local Markdown links and workflow syntax. When a Gradle project is present, run Android lint and unit tests, then retain the debug APK for seven days | Read-only contents. No signing credentials |
+| Pull request or push to `master` or `integration/**` | Check whitespace, local Markdown links and workflow syntax. When a Gradle project is present, run Android lint and unit tests, then retain the debug APK for seven days | Read-only contents. No signing credentials |
 | Protected version tag | Check tag format and ancestry on `master`, run release lint and unit tests, and assemble and hash the unsigned APK | Read-only contents. No signing credentials |
 | `apk-signing` environment | Download the unsigned artifact from the same run, check its hash, align and sign it, verify the APK and retain it with its SHA-256 checksum and signer fingerprint | Signing secrets only. No repository write or project build scripts |
 | `apk-release` environment | Recheck hashes and upload the signed APK, checksums and fingerprint to a draft release. Mark RC tags as prereleases | Contents write. No signing secrets |
 
 ### Public test APKs
 
-The Master and Input first test APKs use package `com.stdll00.androidtvrdp.debug`. The AVC420 preview uses `com.stdll00.androidtvrdp.avc`. Use the same test distribution key for all three APKs published to Releases. The test signer fingerprint is recorded in [test-apk-signer.sha256](tools/test-apk-signer.sha256). The production release workflow uses its own signing credentials.
+Publish one universal ARM test APK with the package `com.stdll00.androidtvrdp.debug`. Input priority and AVC420 are independent connection settings in that APK. Use the existing test distribution key, whose fingerprint is recorded in [test-apk-signer.sha256](tools/test-apk-signer.sha256). The production release workflow uses its own signing credentials.
 
 After selecting the verified CI artifacts, run [sign-test-apks.sh](tools/sign-test-apks.sh) with the pinned Android Build Tools directory, the test keystore path, the password file path, a new output directory and the APK paths. The script verifies the expected package, Android API, ARM ABIs and certificate before writing the signed set. Generate checksums for the signed bytes and include the signer fingerprint and third-party notices with each test prerelease. Store the private key and its password outside the repository. If the key is unavailable, recover the original before distributing an update.
 
-Switching between Master and Input first with the shared signer can preserve settings when the installed version code is no higher than the incoming one. An APK from before the signer was unified requires a one-time uninstall because its signer differs. Uninstalling removes the app's saved profiles.
+Update an older Master or Input first test APK signed with the shared key in place to preserve settings. The old AVC420 preview used `com.stdll00.androidtvrdp.avc`. Recreate any profiles stored there in the unified app before removing the preview. An APK from before the signer was unified requires a one-time uninstall because its signer differs. Uninstalling removes the app's saved profiles.
 
 ### Connect the Android project
 

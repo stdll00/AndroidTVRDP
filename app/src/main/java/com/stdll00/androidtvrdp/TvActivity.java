@@ -16,6 +16,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -207,6 +208,9 @@ public final class TvActivity extends Activity {
         EditText domain = field(list, "Domain (optional)", original == null ? "" : original.domain,
                 InputType.TYPE_CLASS_TEXT);
         CheckBox quality = check(list, "1080p desktop (default is 720p)", original != null && original.quality);
+        CheckBox avc420 = check(list, "H.264 AVC420 (experimental)", original != null && original.avc420);
+        CheckBox inputFirst = check(list, "Prioritize remote input (experimental)",
+                original != null && original.inputFirst);
         CheckBox sound = check(list, "Play PC audio on the TV", original == null || original.sound);
         CheckBox alternate = check(list, "Hold Select to open session controls", original != null && original.holdSelect);
         CheckBox tls = check(list, "TLS-only server (local test servers)", original != null && original.tlsOnly);
@@ -236,6 +240,8 @@ public final class TvActivity extends Activity {
             p.domain = value(domain);
             p.user = value(user);
             p.quality = quality.isChecked();
+            p.avc420 = avc420.isChecked();
+            p.inputFirst = inputFirst.isChecked();
             p.sound = sound.isChecked();
             p.holdSelect = alternate.isChecked();
             p.tlsOnly = tls.isChecked();
@@ -404,12 +410,13 @@ public final class TvActivity extends Activity {
         boolean benchmarkFrames = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
                 && getIntent().getBooleanExtra("rdp_benchmark_frames", false);
         desktop = new DesktopView(this, benchmarkFrames);
+        current.benchmarkFrames = benchmarkFrames;
         try {
             if (current.camera && !LibFreeRDP.supportsCamera()) {
                 current.camera = false;
                 Toast.makeText(this, "Camera forwarding is unavailable in this build.", Toast.LENGTH_LONG).show();
             }
-            connection = LibFreeRDP.connect(this, current.options(), current);
+            connection = LibFreeRDP.connect(this, current.options(), current.profile.inputFirst, current);
         } catch (RuntimeException | LinkageError error) {
             current.clearSecret();
             request = null;
@@ -454,7 +461,15 @@ public final class TvActivity extends Activity {
         overlay.setPadding(dp(26), dp(18), dp(26), dp(18));
         overlay.setBackgroundColor(0xff111a29);
         overlay.addView(text("Session controls", 22));
-        overlay.addView(text(desktop.summary(), 14));
+        String summary = desktop.summary();
+        if (request.profile.avc420) {
+            String decoder = request.avcDecoder;
+            summary += decoder == null ? "\nAVC420 requested" : "\nAVC420 · " + decoder;
+        }
+        if (request.profile.inputFirst) {
+            summary += "\nInput priority enabled";
+        }
+        overlay.addView(text(summary, 14));
         Button resume = button(overlay, "Resume", this::resumeDesktop);
         button(overlay, request.profile.showLatency ? "Hide latency display" : "Show latency display",
                 this::toggleLatencyHud);
@@ -635,12 +650,14 @@ public final class TvActivity extends Activity {
     private final class Request implements LibFreeRDP.Listener {
         private final Profiles.Profile profile;
         private final boolean remember;
+        private boolean benchmarkFrames;
         private char[] password;
         private boolean mic;
         private boolean camera;
         private volatile boolean cancelled;
         private volatile String accepted;
         private volatile String reason;
+        private volatile String avcDecoder;
         private volatile RttSample rtt;
         private volatile CountDownLatch trustDecision;
         private AlertDialog trustDialog;
@@ -654,9 +671,12 @@ public final class TvActivity extends Activity {
         }
 
         String[] options() {
+            // The pinned build has no AV1/AV2, so bits 0 and 1 are GFX 8 and 8.1.
+            // GFX 8.1 advertises AVC420 explicitly. GFX 10+ can allow AVC444 too.
+            String graphics = profile.avc420 ? "/gfx:AVC420,mask:0xfffffffc" : "/gfx:AVC420:off,AVC444:off";
             List<String> options = new ArrayList<>(Arrays.asList("androidtvrdp", "/v:" + profile.endpoint(),
                 profile.tlsOnly ? "/sec:tls" : "/sec:nla", profile.quality ? "/size:1920x1080" : "/size:1280x720",
-                "/network:lan", "/gfx", "-themes", "-wallpaper", "-menu-anims", "-clipboard",
+                "/network:lan", graphics, "-themes", "-wallpaper", "-menu-anims", "-clipboard",
                 "-auto-reconnect", "/log-level:WARN"));
             if (profile.sound) {
                 options.add("/sound");
@@ -761,6 +781,13 @@ public final class TvActivity extends Activity {
         @Override
         public void damage(long handle, int x, int y, int w, int h) {
             desktop.update(handle, x, y, w, h);
+            if ((profile.avc420 || benchmarkFrames) && avcDecoder == null) {
+                String decoder = LibFreeRDP.avc420Decoder(handle);
+                if (decoder != null) {
+                    avcDecoder = decoder;
+                    Log.i("RdpCodec", "AVC420 decoded with " + decoder);
+                }
+            }
         }
 
         @Override

@@ -14,6 +14,8 @@ In the default layout, the D-pad sends arrow keys, Select sends Enter, a short B
 
 To open a particular PC when launching the app from the TV home screen, edit its profile, select **Connect to this PC when the app starts**, and save. Only one PC can be selected at a time. A new app launch connects immediately when the server is trusted and the login is saved. Otherwise, the app opens that PC's connection screen. Cancel returns to the connection list. To turn startup connection off, clear the same checkbox and save.
 
+To try the gaming options, edit a connection profile. **Prioritize remote input (experimental)** sends queued key events ahead of new graphics work when both are ready. **H.264 AVC420 (experimental)** requests H.264 desktop updates and decodes them through Android MediaCodec when the server sends AVC420. Both switches default to off. You can use either one or both. Save and reconnect to apply the settings. The session menu shows whether AVC420 has been decoded.
+
 During a session, hold Back (or Select if configured) and choose **Show latency display**. The app saves the setting per connection. **RDP RTT** shows the latest server-reported round-trip time and displays a dash until the server sends one. **Updates/s** counts desktop updates drawn by the app. Button-to-screen delay requires a separate measurement.
 
 ## Build and test
@@ -27,4 +29,4 @@ git submodule update --init --recursive
 
 The default debug APK contains both ARM ABIs. Debug builds use RelWithDebInfo for FreeRDP and its CMake dependencies. Pass `-PoptimizeDebugFreeRdp=false` to disable those optimizations when debugging native code. For an Android 9 TV x86 emulator, build with `-PandroidTvRdpDebugAbis=x86`. See the [local RDP lab](tools/rdp-lab/README.md) for a repeatable connection test and a latency measurement.
 
-The initial Android build uses the FreeRDP graphics pipeline and bitmap rendering. Camera and microphone requests require consent and available Android devices. Actual redirection, graphics performance, system IME behavior and remote events need testing on the target TVs.
+The Android build uses the FreeRDP graphics pipeline and bitmap rendering. Camera and microphone requests require consent and available Android devices. Actual redirection, graphics performance, system IME behavior and remote events need testing on the target TVs.

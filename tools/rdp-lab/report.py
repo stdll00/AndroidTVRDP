@@ -1,7 +1,7 @@
 """Split a pair of benchmark passes into key-to-draw intervals."""
+import argparse
 import re
 import statistics
-import sys
 from pathlib import Path
 
 
@@ -15,16 +15,17 @@ def read_pass(log, expected):
     return samples
 
 
-def report(log, repeat=None):
-    print(f"\n#### {log.stem.split('-', 1)[-1]} · milliseconds\n")
+def report(log, taps, warmup, draw_only):
+    print(f"\n#### {log.stem} · milliseconds\n")
     print("| Pass | Interval | Median | p95 |")
     print("| --- | --- | ---: | ---: |")
-    if repeat:
-        first, second = (read_pass(path, 35)[5:] for path in (log, repeat))
-        groups = [(log.stem, first), (repeat.stem, second), ("Combined motion", first + second)]
+    per_pass = taps + warmup
+    if draw_only:
+        groups = [("No screenshots", read_pass(log, per_pass)[warmup:])]
     else:
-        rows = read_pass(log, 70)
-        groups = [("Screenshots", rows[5:35]), ("No screenshots", rows[40:])]
+        rows = read_pass(log, 2 * per_pass)
+        groups = [("Screenshots", rows[warmup:per_pass]),
+                  ("No screenshots", rows[per_pass + warmup:])]
     for name, rows in groups:
         labels = ("Key to draw", "Key to decoded update", "Bitmap lock and copy", "Copy to draw")
         for label, values in zip(labels, zip(*rows)):
@@ -34,4 +35,10 @@ def report(log, repeat=None):
 
 
 if __name__ == "__main__":
-    report(*map(Path, sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("log", type=Path)
+    parser.add_argument("--taps", type=int, default=30)
+    parser.add_argument("--warmup", type=int, default=5)
+    parser.add_argument("--draw-only", action="store_true")
+    args = parser.parse_args()
+    report(args.log, args.taps, args.warmup, args.draw_only)

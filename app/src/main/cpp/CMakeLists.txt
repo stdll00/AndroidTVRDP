@@ -30,6 +30,7 @@ get_android_api_level(NDK_API_LEVEL)
 set(CMAKE_INSTALL_LIBDIR lib)
 set(WITH_FFMPEG OFF)
 set(WITH_OPENH264 OFF)
+set(WITH_MEDIACODEC ON)
 set(WITH_OPUS OFF)
 set(WITH_WEBP OFF)
 set(WITH_JPEG OFF)
@@ -59,18 +60,15 @@ foreach(dependency IN ITEMS crypto ssl uriparser)
 endforeach()
 
 set(android_client "${bridge}/android_freerdp.c")
-option(ANDROID_INPUT_FIRST "Process pending Android keys before graphics" ON)
-if(ANDROID_INPUT_FIRST)
-  # Patch only the build-tree copy. Reconfigure when the bridge or patch changes.
-  set(input_patch "${CMAKE_CURRENT_SOURCE_DIR}/android-input-first.patch")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input_patch}" "${android_client}")
-  find_program(PATCH_EXECUTABLE patch REQUIRED NO_CMAKE_FIND_ROOT_PATH)
-  execute_process(
-    COMMAND "${PATCH_EXECUTABLE}" --batch --forward --fuzz=0
-            -o "${CMAKE_CURRENT_BINARY_DIR}/android_freerdp.c" "${android_client}" -i "${input_patch}"
-    COMMAND_ERROR_IS_FATAL ANY)
-  set(android_client "${CMAKE_CURRENT_BINARY_DIR}/android_freerdp.c")
-endif()
+# Apply the patch to the build-tree copy of the Android bridge.
+set(input_patch "${CMAKE_CURRENT_SOURCE_DIR}/android-input-first.patch")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input_patch}" "${android_client}")
+find_program(PATCH_EXECUTABLE patch REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+execute_process(
+  COMMAND "${PATCH_EXECUTABLE}" --batch --forward --fuzz=0
+          -o "${CMAKE_CURRENT_BINARY_DIR}/android_freerdp.c" "${android_client}" -i "${input_patch}"
+  COMMAND_ERROR_IS_FATAL ANY)
+set(android_client "${CMAKE_CURRENT_BINARY_DIR}/android_freerdp.c")
 
 add_library(freerdp-android SHARED
   "${bridge}/android_cliprdr.c"
@@ -81,6 +79,6 @@ add_library(freerdp-android SHARED
   "${bridge}/android_jni_utils.c"
   "${bridge}/android_rail.c"
   session.c)
-target_include_directories(freerdp-android PRIVATE "${bridge}")
+target_include_directories(freerdp-android PRIVATE "${bridge}" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(freerdp-android PRIVATE freerdp3-lib freerdp-client3-lib winpr3-lib
   ssl-runtime crypto-runtime uriparser-runtime log dl jnigraphics)

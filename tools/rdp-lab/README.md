@@ -29,13 +29,21 @@ See the [local lab results](RESULTS.md) for measured data and the test environme
 
 ## GitHub Actions benchmark
 
-The [latency workflow](../../.github/workflows/rdp-benchmark.yml) uses a standard Ubuntu runner with KVM and an Android 9 TV x86 image. It starts the color scene on runner loopback, installs the x86 debug APK, and launches it with the test PC selected for startup connection. It waits for the remote desktop and checks all 140 Right key presses and releases against the server log.
+The [latency workflow](../../.github/workflows/rdp-benchmark.yml) uses a standard Ubuntu runner with KVM and an Android 9 TV x86 image. It starts the color scene on runner loopback, installs the x86 debug APK, and launches it with the test PC selected for startup connection. It waits for the remote desktop and checks Right key presses and releases against the server log.
 
 Push a fresh `rdp-bench-*` tag at the revision to test, or rerun an existing GitHub Actions job for the same revision. The same emulator runs a debug APK with unoptimized native libraries, then another with optimized native dependencies (`-PoptimizeDebugFreeRdp=true`, CMake RelWithDebInfo). Each build runs once with screenshot polling and once with only the app log observed during input. Each pass excludes five warm-up taps and retains 30 samples. The second pass still uses one initial screen check before tapping.
 
 - **Host input to capture** measures from the start of the ADB command to detection of the new color in the Android screenshot. It includes ADB command startup and screen capture.
 - **App key dispatch to draw** measures from the Right key handler to the draw call for the matching decoded frame. The workflow enables these timestamps in the debug APK. The first interval ends at the FreeRDP graphics callback containing the new center color. It includes server processing, transport and decoding. The next covers locking and copying that update into the bitmap. The final interval includes scheduling and drawing. Display composition and panel response remain outside these timings. Compare the complete interval directly because percentiles of individual stages do not add up to the percentile of the total.
 
-### Android event loop experiment
+## Connection options
 
-Push an `rdp-bench-input-*` tag to compare optimized APKs with the upstream and patched JNI bridges. The runner checks that their bridge binaries differ and runs upstream, patched, patched, upstream to reduce warm-up bias. Each pass starts a new app process, waits for a colored screen, sends five warm-up taps and measures 30 more without screenshot polling. A moving marker outside the center probe requests background updates every 33 ms. The actual desktop update rate depends on the server. The summary includes both passes and the pooled 60 samples per build. The server must receive all 140 presses and releases.
+Edit a connection and enable **H.264 AVC420 (experimental)**, **Prioritize remote input (experimental)**, or both. Save and reconnect after changing the switches. For AVC420 use a host that supports Graphics Pipeline 8.1. Hold Back to check the session controls for AVC420 confirmation. MediaCodec can select a software decoder on some devices. For the decoder name, inspect `adb logcat -d -s com.freerdp.codec:D` for `MediaCodec using video/avc codec`.
+
+An `rdp-bench-unified-*` tag checks all four switch combinations with one APK and a FreeRDP Shadow scene that includes a moving marker and periodic full-desktop updates. The benchmark checks the native input mode and AVC420 decoder for each combination. It retains 15 app-to-draw samples after five warm-up taps per combination. Test the decoder and display latency on each TV with a Windows host.
+
+### In-session latency display
+
+Hold Back, or hold Select if configured, and choose **Show latency display**. The choice is saved per connection. Use **Hide latency display** to turn it off. **RDP RTT** is the latest round-trip time reported by the server. A dash means the server has sent no reading. An older reading shows its age. **Updates/s** counts desktop updates drawn by the Android app, so it can reach zero on a static screen. These values do not measure button-to-screen delay.
+
+The unified benchmark also enables the display on the profile with both experiments off and checks its text in the connected Android 9 emulator.

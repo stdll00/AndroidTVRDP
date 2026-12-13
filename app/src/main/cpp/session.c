@@ -1,7 +1,10 @@
 #include <jni.h>
+#include <string.h>
 #include <freerdp/autodetect.h>
+#include <freerdp/client/rdpgfx.h>
+#include <freerdp/gdi/gdi.h>
 #include <freerdp/settings.h>
-#include "android_freerdp.h"
+#include "session_options.h"
 #include "android_jni_callback.h"
 
 static JavaVM* java_vm;
@@ -85,6 +88,15 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_requireCertificate(
 }
 
 JNIEXPORT void JNICALL
+Java_com_freerdp_freerdpcore_services_LibFreeRDP_setInputPriority(
+    JNIEnv* env, jclass bridge, jlong handle, jboolean enabled)
+{
+    const freerdp* instance = (const freerdp*)handle;
+    TvRdpAndroidContext* context = (TvRdpAndroidContext*)instance->context;
+    context->inputFirst = (enabled == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
 Java_com_freerdp_freerdpcore_services_LibFreeRDP_join(
     JNIEnv* env, jclass bridge, jlong handle)
 {
@@ -96,4 +108,27 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_join(
         CloseHandle(context->thread);
         context->thread = nullptr;
     }
+}
+
+// Called from the graphics callback on the FreeRDP worker while the GDI context is live.
+JNIEXPORT jstring JNICALL
+Java_com_freerdp_freerdpcore_services_LibFreeRDP_avc420Decoder(
+    JNIEnv* env, jclass bridge, jlong handle)
+{
+    const freerdp* instance = (freerdp*)handle;
+    const rdpGdi* gdi = instance->context->gdi;
+    if (!gdi || !gdi->gfx)
+        return nullptr;
+
+    const char* backend = rdpgfx_stats_decoder_backend(gdi->gfx, RDPGFX_CODECID_AVC420);
+    if (!backend)
+        return nullptr;
+
+    for (size_t i = 0; i < rdpgfx_stats_max_index(); i++)
+    {
+        if (strcmp(rdpgfx_stats_name_for_index(i), "RDPGFX_CODECID_AVC420_PICTURES") == 0)
+            return rdpgfx_stats_value_for_index(gdi->gfx, i) > 0
+                       ? (*env)->NewStringUTF(env, backend) : nullptr;
+    }
+    return nullptr;
 }

@@ -1,8 +1,9 @@
-"""An RDP desktop that changes color on direction or action keys."""
+"""A stationary RDP desktop that changes color on direction or action keys."""
 import os
 import tkinter as tk
 
 COLORS = ("#e02020", "#20e020", "#2020e0")
+BRIGHT_COLORS = ("#f03030", "#30f030", "#3030f0")
 KEYS = {"Up", "Down", "Left", "Right", "Return", "Escape"}
 
 root = tk.Tk()
@@ -36,7 +37,7 @@ def release(event):
 
 
 if os.environ.get("RDP_BENCH_MOTION") == "1":
-    # Background updates keep the receiver busy without touching the center probe.
+    # Keep supplying frames while leaving the center pixel available for input timing.
     strip = tk.Canvas(root, width=640, height=72, bg="#182234", highlightthickness=0)
     strip.place(x=0, y=600)
     marker = strip.create_rectangle(0, 4, 64, 68, fill="white")
@@ -46,8 +47,16 @@ if os.environ.get("RDP_BENCH_MOTION") == "1":
         strip.coords(marker, left, 4, left + 64, 68)
         root.after(33, animate, frame + 1)
 
+    def refresh_background(bright=False):
+        # Keep the same hue for timing while periodically repainting the full desktop.
+        # This gives decoders with delayed output another full update after connection.
+        color = (BRIGHT_COLORS if bright else COLORS)[presses % len(COLORS)]
+        label.configure(bg=color)
+        root.configure(bg=color)
+        root.after(250, refresh_background, not bright)
+
     animate()
-    print("motion enabled", flush=True)
+    refresh_background()
 
 
 root.bind("<KeyPress>", press)
