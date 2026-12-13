@@ -1,5 +1,20 @@
 # Local lab results
 
+## Android TV native optimization comparison · December 13, 2026
+
+The [first comparison](https://github.com/stdll00/AndroidTVRDP/actions/runs/49066995333) used `f62acd5`, the unmodified upstream Android event loop, a single Android 9 TV x86 emulator and a 720p Shadow desktop. Each build ran 35 Right taps with concurrent screen capture and 35 without it. Each pass excluded five warm-ups. The server received 140 key presses and 140 releases. Audio and sensors were disabled.
+
+| FreeRDP build | Concurrent screenshot | Key to draw median | Key to draw p95 |
+| --- | --- | ---: | ---: |
+| Debug | Yes | 255.2 ms | 405.8 ms |
+| RelWithDebInfo | Yes | 122.2 ms | 164.5 ms |
+| Debug | No | 224.8 ms | 266.3 ms |
+| RelWithDebInfo | No | 106.9 ms | 152.9 ms |
+
+The report job failed its sample count check. The first four timing records in `optimized.log` exactly matched the final four of `baseline.log` across all four nanosecond fields. The optimized figures above are provisional and were calculated offline by removing those four stale records and rerunning `report.py` on the remaining 70. Subsequent runs filter by Android process ID.
+
+Without simultaneous screenshots the optimized build spent a median 95.8 ms between key dispatch and the decoded update, 0.3 ms locking and copying the bitmap and 13.8 ms between copy and draw. Stage medians need not sum to the total. FreeRDP native optimizations now default to on for debug APKs. The release build already used compiler optimizations. The target devices and a Windows NLA host still need direct testing.
+
 ## Linux graphics comparison · December 13, 2026
 
 FreeRDP Shadow and xfreerdp3 3.15.0 ran on two 1280×720 Xvfb displays on the same cloud machine with the emulator stopped. The client used loopback TLS, a pinned certificate and `/network:lan`. Each row is a separate connection with five warm-up taps followed by 30 Right taps. The scene received all 175 presses and releases. Sampling ran from X11 key injection to the expected center color on the client display, with a 5 ms sleep between polls.
