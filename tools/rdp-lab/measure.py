@@ -11,8 +11,8 @@ def screenshot_color(adb):
     frame = subprocess.check_output([*adb, "exec-out", "screencap"], timeout=20)
     width, height, pixel_format = struct.unpack_from("<III", frame)
     header = len(frame) - width * height * 4
-    if pixel_format != 1 or header not in (12, 16):
-        raise RuntimeError("Expected a raw RGBA_8888 screencap")
+    if pixel_format not in (1, 2) or header not in (12, 16):
+        raise RuntimeError("Expected a raw RGBA or RGBX screencap")
     offset = header + 4 * ((height // 2) * width + width // 2)
     rgb = frame[offset:offset + 3]
     channels = sorted(rgb)

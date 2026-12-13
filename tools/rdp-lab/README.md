@@ -24,3 +24,5 @@ python3 tools/rdp-lab/measure.py --serial emulator-5556 --taps 30
 Record the emulator image, resolution, host, graphics acceleration and individual measurements. This measures from host-side ADB injection to color detection in an emulator screenshot. ADB processing and screenshot capture are included. Use the physical input-to-photon method in the [specification](../../SPEC.md) for the TV gaming target.
 
 To play XGalaga, run a second container with the `game` argument and port mapping `127.0.0.1:3391:3389`. Forward the second port with ADB and create a separate profile. Verify its fingerprint independently.
+
+See the [local lab results](RESULTS.md) for measured data and the test environment.

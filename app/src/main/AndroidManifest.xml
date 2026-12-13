@@ -17,7 +17,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:enableOnBackInvokedCallback="false">
         <activity
-            android:name=".TvActivity"
+            android:name="com.stdll00.androidtvrdp.TvActivity"
             android:exported="true"
             android:screenOrientation="landscape">
             <intent-filter>
