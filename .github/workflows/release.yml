@@ -1,0 +1,164 @@
+name: APK release candidate
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: apk-release
+  cancel-in-progress: false
+
+env:
+  ANDROID_BUILD_TOOLS: '35.0.0'
+
+jobs:
+  build:
+    name: Build unsigned APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          submodules: recursive
+      - name: Validate release source
+        env:
+          TAG: ${{ github.ref_name }}
+          TAG_PROTECTED: ${{ github.ref_protected }}
+        run: |
+          pattern='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$'
+          [[ "$TAG" =~ $pattern ]] || { echo 'Expected vX.Y.Z or vX.Y.Z-rc.N.' >&2; exit 1; }
+          [[ "$TAG_PROTECTED" == true ]] || { echo 'The release tag must be covered by a tag ruleset.' >&2; exit 1; }
+          git merge-base --is-ancestor HEAD refs/remotes/origin/master
+          [[ -x gradlew && -s gradle/verification-metadata.xml ]] || {
+            echo 'The Android project, Gradle wrapper and dependency verification metadata are required.' >&2
+            exit 1
+          }
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify and assemble release APK
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          ./gradlew --no-daemon "-PandroidTvRdpVersionName=${TAG#v}" :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
+          mkdir unsigned
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned/app-release-unsigned.apk
+          cd unsigned
+          sha256sum app-release-unsigned.apk > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned-apk
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    name: Sign and verify APK
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: apk-signing
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned-apk
+          path: unsigned
+      - name: Install Android signing tools
+        run: sdkmanager "build-tools;$ANDROID_BUILD_TOOLS"
+      - name: Align, sign and verify
+        env:
+          TAG: ${{ github.ref_name }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: |
+          : "${KEYSTORE_BASE64:?Missing signing keystore}"
+          : "${KEY_ALIAS:?Missing key alias}"
+          : "${STORE_PASSWORD:?Missing store password}"
+          : "${KEY_PASSWORD:?Missing key password}"
+          [[ "$EXPECTED_CERT" =~ ^[a-fA-F0-9]{64}$ ]] || {
+            echo 'Set ANDROID_SIGNER_SHA256 to a 64-digit certificate SHA-256 fingerprint.' >&2
+            exit 1
+          }
+
+          tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          (cd unsigned && sha256sum --strict -c SHA256SUMS)
+          if "$tools/apksigner" verify unsigned/app-release-unsigned.apk >/dev/null 2>&1; then
+            echo 'Build output is already signed.' >&2
+            exit 1
+          fi
+
+          umask 077
+          temporary="$(mktemp -d)"
+          trap 'rm -rf -- "$temporary"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$temporary/release.keystore"
+          unset KEYSTORE_BASE64
+          mkdir signed
+          apk="signed/AndroidTVRDP-$TAG-universal.apk"
+          "$tools/zipalign" -P 16 -f 4 unsigned/app-release-unsigned.apk "$temporary/aligned.apk"
+          "$tools/apksigner" sign --ks "$temporary/release.keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --min-sdk-version 28 \
+            --v2-signing-enabled true --v4-signing-enabled false --out "$apk" "$temporary/aligned.apk"
+          unset STORE_PASSWORD KEY_PASSWORD
+
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/apksigner" verify --verbose --print-certs --min-sdk-version 28 "$apk" > "$temporary/signature.txt"
+          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' "$temporary/signature.txt"
+          cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$temporary/signature.txt")"
+          [[ "${cert,,}" == "${EXPECTED_CERT,,}" ]]
+          printf '%s\n' "$cert" > signed/SIGNING-CERT-SHA256.txt
+
+          "$tools/aapt" dump badging "$apk" > "$temporary/badging.txt"
+          grep -Fx "sdkVersion:'28'" "$temporary/badging.txt"
+          grep -F "versionName='${TAG#v}'" "$temporary/badging.txt"
+          grep -E "^native-code:.*'arm64-v8a'" "$temporary/badging.txt"
+          grep -E "^native-code:.*'armeabi-v7a'" "$temporary/badging.txt"
+          (cd signed && sha256sum "${apk##*/}" SIGNING-CERT-SHA256.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: signed-apk
+          path: signed/
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    name: Create draft GitHub Release
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    environment: apk-release
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: signed-apk
+          path: signed
+      - name: Upload verified artifacts to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd signed
+          sha256sum --strict -c SHA256SUMS
+          options=()
+          if [[ "$TAG" == *-rc.* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$TAG" "AndroidTVRDP-$TAG-universal.apk" SHA256SUMS SIGNING-CERT-SHA256.txt \
+            --draft --verify-tag --title "AndroidTVRDP $TAG" \
+            --notes 'Complete device qualification and add the results before publishing.' "${options[@]}"

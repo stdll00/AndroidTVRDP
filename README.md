@@ -6,7 +6,7 @@ A proposed [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) client for 
 
 - [Product specification](SPEC.md) covers remote-only setup, saved credentials, gameplay, sound, camera and microphone acceptance tests.
 - [Technical design](DESIGN.md) maps the TV UI to FreeRDP, explains the API 28 compatibility work and defines input, security and media behavior.
-- [APK delivery plan](RELEASE.md) defines implementation milestones, signed builds, device qualification and GitHub Releases.
+- [APK delivery](RELEASE.md) documents GitHub Actions, signing, device qualification and publishing through GitHub Releases.
 
 In the proposed default layout, the D-pad sends arrow keys, Select sends Enter, a short Back sends Escape and holding Back opens local session controls. Games must accept keyboard input and run inside a Windows RDP session.
 

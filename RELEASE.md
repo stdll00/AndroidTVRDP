@@ -1,6 +1,6 @@
 # APK delivery plan
 
-Design only. There is no runnable workflow, signing key, APK or release tag yet. The intended destination is [GitHub Releases](https://github.com/stdll00/AndroidTVRDP/releases). Assets published there will be public.
+The repository has [CI](.github/workflows/ci.yml) and an [APK release workflow](.github/workflows/release.yml). The Android project and production signing configuration are pending. Publishing a release makes its assets publicly downloadable from [GitHub Releases](https://github.com/stdll00/AndroidTVRDP/releases).
 
 ## Implementation milestones
 
@@ -22,16 +22,25 @@ Commit and push each reviewed increment with its tests and update the evidence t
 - Use protected tags such as `v0.1.0-rc.1` and `v0.1.0`. Set versionName from the tag without v. Allocate a strictly increasing versionCode in a reviewed version file, including prereleases. Reject reuse or downgrade. Never replace published binaries.
 - Publish `AndroidTVRDP-v0.1.0-universal.apk`, SHA256SUMS, signing certificate SHA-256 fingerprint, third-party notices and build provenance. Include source revision, upstream pin, enabled codecs, device results, known limits and upgrade instructions. Audit Apache-2.0 attribution and all linked libraries and codec redistribution terms before distribution.
 
-## Future GitHub Actions jobs
+## GitHub Actions
 
 | Trigger | Work | Access |
 | --- | --- | --- |
-| Pull request or push to `master` | Clean checkout with pinned submodules, dependency verification, lint, unit tests, debug assembly, API 28 smoke tests and short-lived debug artifact | Read-only contents. No release environment or signing credentials |
-| Protected version tag | Verify tag points to reviewed `master` history and successful checks. Repeat checks from clean source. Assemble unsigned release and produce a manifest of hashes and versions | Read-only contents. No signing credentials |
-| Approved signing environment | Fetch the exact unsigned artifact by run and digest, verify provenance, align, sign, verify and retain the signed candidate for device testing | Restricted signing secrets. No repository write or project build scripts |
-| Approved publication after qualification | Match signed digest to the test report, verify signature and checksums, create a draft release, validate downloaded assets and publish. Mark release candidates as prereleases | Only this job gets contents write. No signing secrets |
+| Pull request or push to `master` | Check whitespace, local Markdown links and workflow syntax. When a Gradle project is present, run Android lint and unit tests, then retain the debug APK for seven days | Read-only contents. No signing credentials |
+| Protected version tag | Check tag format and ancestry on `master`, run release lint and unit tests, and assemble and hash the unsigned APK | Read-only contents. No signing credentials |
+| `apk-signing` environment | Download the unsigned artifact from the same run, check its hash, align and sign it, verify the APK and retain it with its SHA-256 checksum and signer fingerprint | Signing secrets only. No repository write or project build scripts |
+| `apk-release` environment | Recheck hashes and upload the signed APK, checksums and fingerprint to a draft release. Mark RC tags as prereleases | Contents write. No signing secrets |
 
-Pin actions to full commit SHAs. Use isolated ephemeral runners, environment reviewers and tag restrictions. Serialize release jobs. Never execute untrusted pull request code with secrets. Fail closed on missing evidence, mismatched digest, existing release, failed checks or unavailable protections. Keep failed drafts unpublished.
+### Connect the Android project
+
+Use a root Gradle wrapper and an `:app` module. Commit the wrapper distribution checksum and `gradle/verification-metadata.xml`. Pin the SDK, NDK and CMake in the project. The workflows use JDK 17. Use the `androidTvRdpVersionName` Gradle property for the release version name and a reviewed, increasing version code in source. Produce one unsigned release APK at `app/build/outputs/apk/release/app-release-unsigned.apk`. Add API 28 runtime smoke tests when the client can launch.
+
+### Set up the first candidate
+
+1. Restrict creation, updates and deletion of `v*` tags with a GitHub ruleset. Add required reviewers and deployment tag restrictions to the `apk-signing` and `apk-release` environments before adding secrets. Verify the protections in repository settings. The workflow checks that GitHub reports the tag as protected.
+2. Add `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD` and `ANDROID_KEY_PASSWORD` to the `apk-signing` environment secrets. Set its `ANDROID_SIGNER_SHA256` variable to the expected 64-digit certificate fingerprint with no separators.
+3. After CI passes on the reviewed `master` commit, push a protected tag such as `v0.1.0-rc.1`. Approve signing after checking the source revision and tag. Download the `signed-apk` artifact and qualify those bytes on the devices. Approve the draft job to stage the assets.
+4. Download the assets from the draft and verify their checksums. Match the APK digest against the device report and check the new version code against the previous release. Add the test results, source and dependency revisions, third-party notices and build provenance. Publish from the GitHub Releases page after reviewing the draft. When checks fail, leave the draft unpublished.
 
 ### Signing operations
 
