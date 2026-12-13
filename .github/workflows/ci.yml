@@ -114,8 +114,6 @@ jobs:
     name: Sign universal test APK
     if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'stdll00/AndroidTVRDP'
     needs: android
-    outputs:
-      signed: ${{ steps.sign.outputs.signed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -130,19 +128,10 @@ jobs:
       - name: Install Android signing tools
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"'
       - name: Sign with the shared test certificate
-        id: sign
         env:
           TEST_APK_SIGNING: ${{ secrets.TEST_APK_SIGNING }}
-        run: |
-          if [[ -z "$TEST_APK_SIGNING" ]]; then
-            echo "::warning::Release skipped. Set TEST_APK_SIGNING as documented in RELEASE.md and rerun CI."
-            echo 'APK publication is waiting for the TEST_APK_SIGNING secret. See RELEASE.md.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          tools/sign-master-apk.sh input/app-debug.apk
-          echo 'signed=true' >> "$GITHUB_OUTPUT"
+        run: tools/sign-master-apk.sh input/app-debug.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: steps.sign.outputs.signed == 'true'
         with:
           name: master-apk
           path: signed/
@@ -153,7 +142,6 @@ jobs:
   publish-master:
     name: Publish master APK to GitHub Releases
     needs: sign-master
-    if: needs.sign-master.outputs.signed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

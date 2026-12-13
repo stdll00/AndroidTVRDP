@@ -43,7 +43,7 @@ tools/configure-test-signing.sh /path/to/private-signing-directory
 
 The helper sends a single line containing the base64-encoded keystore, a colon and the password to `gh secret set` through standard input. Keep the signing directory private and outside the repository. The signing job checks the package, version code, API 28, both ARM ABIs and [pinned signing certificate](tools/test-apk-signer.sha256). Only the publish job receives write access. It checks the GitHub asset digests before publishing. Update [third-party notices](tools/THIRD-PARTY-NOTICES.txt) when changing dependency versions or their licenses.
 
-If the secret is missing, CI records a warning and skips distribution. After configuration, rerun the complete CI run for the affected push. If an upload fails, rerun the failed job to finish the draft. Published files are immutable. When several pushes build concurrently, use the highest successful CI run number for upgrades.
+A missing secret fails the signing job. After configuration, rerun failed jobs for the affected push. If an upload fails, rerun the failed job to finish the draft. Published files are immutable. When several pushes build concurrently, use the highest successful CI run number for upgrades.
 
 Update an older Master or Input first test APK signed with the shared key in place to preserve settings. The old AVC420 preview used `com.stdll00.androidtvrdp.avc`. Recreate any profiles stored there in the unified app before removing the preview. An APK from before the signer was unified requires a one-time uninstall because its signer differs. Uninstalling removes the app's saved profiles.
 
