@@ -1,4 +1,4 @@
-AndroidTVRDP master test build
+AndroidTVRDP
 Third-party notices and source locations
 
 FreeRDP and WinPR

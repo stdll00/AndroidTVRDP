@@ -20,9 +20,9 @@ lookup_release() {
 }
 release="$(lookup_release)"
 if [[ -z "$release" ]]; then
-    gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false \
-        --title "Android TV RDP · master #$GITHUB_RUN_NUMBER" \
-        --notes "Android 9+ · 32-bit and 64-bit ARM. Install the universal APK over the previous unified test build to keep saved connections. [Source](https://github.com/$GH_REPO/commit/$GITHUB_SHA) · [CI](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
+    gh release create "$tag" --target "$GITHUB_SHA" --draft --latest=false \
+        --title "Android TV RDP · Release #$GITHUB_RUN_NUMBER" \
+        --notes "Android 9+ · 32-bit and 64-bit ARM. Install the universal APK over the previous version to keep saved connections. [Source](https://github.com/$GH_REPO/commit/$GITHUB_SHA) · [CI](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
     # GitHub may briefly omit a newly created draft from the releases list.
     for delay in 1 2 4 8 16; do
         sleep "$delay"
@@ -33,8 +33,8 @@ if [[ -z "$release" ]]; then
     done
 fi
 IFS=$'\t' read -r id draft target prerelease <<< "$release"
-if [[ ! "$id" =~ ^[0-9]+$ || "$target" != "$GITHUB_SHA" || "$prerelease" != true ]]; then
-    echo "No matching prerelease for $tag at $GITHUB_SHA. Refusing to publish." >&2
+if [[ ! "$id" =~ ^[0-9]+$ || "$target" != "$GITHUB_SHA" || "$prerelease" != false ]]; then
+    echo "No matching release for $tag at $GITHUB_SHA. Refusing to publish." >&2
     exit 1
 fi
 if [[ "$draft" == true ]]; then
@@ -52,6 +52,14 @@ for file in "${assets[@]}"; do
         'any(.[]; .name == $file and .state == "uploaded" and .digest == $digest)' "$metadata" >/dev/null
 done
 if [[ "$draft" == true ]]; then
-    gh release edit "$tag" --draft=false --prerelease --latest=false
+    # An older run can finish after a newer one, especially on a retry.
+    newer="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+        --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+        | awk -F- -v run="$GITHUB_RUN_NUMBER" '/^master-[0-9]+-[0-9a-f]+$/ && $2 + 0 > run { print }')"
+    latest=true
+    if [[ -n "$newer" ]]; then
+        latest=false
+    fi
+    gh release edit "$tag" --draft=false --prerelease=false --latest="$latest"
 fi
 echo "[Download the APK](https://github.com/$GH_REPO/releases/download/$tag/$apk)" >> "$GITHUB_STEP_SUMMARY"

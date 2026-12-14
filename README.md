@@ -4,9 +4,9 @@ A standalone Remote Desktop (RDP) client for Android TV and Fire TV. The APK inc
 
 The client opens the remote desktop. Gaming with a TV remote is a primary use case. The current in-session controls cover arrows, Enter and Escape. Applications requiring mouse input or full keyboard typing need additional controls. The priority devices are the Aladdin X2 Plus on Android 9 and the third-generation Fire TV Cube.
 
-**[Download a test APK](https://github.com/stdll00/AndroidTVRDP/releases)** · Each published master build includes one universal APK for 32-bit and 64-bit ARM.
+**[Download the latest release APK](https://github.com/stdll00/AndroidTVRDP/releases/latest)** · Each published master build includes one universal APK for 32-bit and 64-bit ARM.
 
-**Development build.** The app targets Android 9 (API 28) and includes a TV profile editor, certificate verification, password storage and remote input. The signed release requires qualification on both target devices.
+The app supports Android 9 (API 28) and later and includes a TV profile editor, certificate verification, password storage and remote input. Install over the previous unified APK to keep saved connections. Hardware testing on the Aladdin X2 Plus and Fire TV Cube is still pending.
 
 - [Product specification](SPEC.md) covers remote-only setup, saved credentials, gameplay, sound, camera and microphone acceptance tests.
 - [Technical design](DESIGN.md) maps the TV UI to FreeRDP, explains the API 28 compatibility work and defines input, security and media behavior.

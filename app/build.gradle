@@ -22,6 +22,12 @@ android {
     }
 
     buildTypes {
+        release {
+            // Preserve the installed package ID for upgrades from the original master APKs.
+            if (providers.gradleProperty('androidTvRdpMasterRelease').getOrElse('false').toBoolean()) {
+                applicationIdSuffix '.debug'
+            }
+        }
         debug {
             applicationIdSuffix '.debug'
             if (providers.gradleProperty('optimizeDebugFreeRdp').getOrElse('true').toBoolean()) {

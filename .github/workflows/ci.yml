@@ -71,7 +71,7 @@ jobs:
           fi
 
   android:
-    name: Android debug build
+    name: Android build
     needs: verify
     if: needs.verify.outputs.android == 'true'
     runs-on: ubuntu-24.04
@@ -97,27 +97,35 @@ jobs:
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 \
             'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.13113456' 'cmake;4.1.2'
-      - name: Run Android checks and build the debug APK
+      - name: Check and build the Android APK
+        id: build
         run: |
           test -x gradlew
           test -s gradle/verification-metadata.xml
-          options=()
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/master ]]; then
-            options+=("-PandroidTvRdpVersionCode=$((1000 + GITHUB_RUN_NUMBER))")
-            options+=("-PandroidTvRdpVersionName=master.$GITHUB_RUN_NUMBER.${GITHUB_SHA:0:8}")
+            ./gradlew --no-daemon -PandroidTvRdpMasterRelease=true \
+              "-PandroidTvRdpVersionCode=$((1000 + GITHUB_RUN_NUMBER))" \
+              "-PandroidTvRdpVersionName=master.$GITHUB_RUN_NUMBER.${GITHUB_SHA:0:8}" \
+              :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+            echo 'artifact=unsigned-apk' >> "$GITHUB_OUTPUT"
+          else
+            ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+            echo 'artifact=debug-apk' >> "$GITHUB_OUTPUT"
           fi
-          ./gradlew --no-daemon "${options[@]}" :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
-          python3 tools/check-apk.py app/build/outputs/apk/debug/app-debug.apk "$ANDROID_HOME/ndk/29.0.13113456"
+          python3 tools/check-apk.py "$apk" "$ANDROID_HOME/ndk/29.0.13113456"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: debug-apk
+          name: ${{ steps.build.outputs.artifact }}
           overwrite: true
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.build.outputs.apk }}
           if-no-files-found: error
           retention-days: 7
 
   sign-master:
-    name: Sign universal test APK
+    name: Sign universal release APK
     if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'stdll00/AndroidTVRDP'
     needs: android
     runs-on: ubuntu-24.04
@@ -129,14 +137,14 @@ jobs:
           sparse-checkout: tools
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: debug-apk
+          name: unsigned-apk
           path: input
       - name: Install Android signing tools
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"'
-      - name: Sign with the shared test certificate
+      - name: Sign with the existing distribution certificate
         env:
           TEST_APK_SIGNING: ${{ secrets.TEST_APK_SIGNING }}
-        run: tools/sign-master-apk.sh input/app-debug.apk
+        run: tools/sign-master-apk.sh input/app-release-unsigned.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: master-apk
@@ -161,7 +169,7 @@ jobs:
         with:
           name: master-apk
           path: signed
-      - name: Verify release assets and publish the prerelease
+      - name: Verify release assets and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -1,6 +1,6 @@
-# APK delivery plan
+# APK delivery
 
-The repository has [CI](.github/workflows/ci.yml), an Android Gradle project, and an [APK release workflow](.github/workflows/release.yml). Production signing and device qualification are pending. Publishing a release makes its assets publicly downloadable from [GitHub Releases](https://github.com/stdll00/AndroidTVRDP/releases).
+The repository has [CI](.github/workflows/ci.yml), an Android Gradle project, and an [APK release workflow](.github/workflows/release.yml). The master workflow signs and publishes regular releases. The separate protected version-tag workflow and hardware qualification are documented below. Publishing a release makes its assets publicly downloadable from [GitHub Releases](https://github.com/stdll00/AndroidTVRDP/releases).
 
 ## Implementation milestones
 
@@ -14,7 +14,7 @@ The repository has [CI](.github/workflows/ci.yml), an Android Gradle project, an
 
 Commit and push each reviewed increment with its tests and update the evidence table for each candidate. Keep untested device claims out of release notes.
 
-## Proposed artifact contract
+## Protected version-tag artifact contract
 
 - Stable application ID candidate `com.stdll00.androidtvrdp`. Confirm ownership and reserve it before the first signed build. A separate debug suffix allows side-by-side installation.
 - Minimum API 28. Pin the compile and target SDKs, JDK, Gradle wrapper and checksum, Android Gradle plugin, NDK, CMake, build tools, FreeRDP SHA, patches and dependency checksums in source control. Review updates through pull requests.
@@ -31,9 +31,9 @@ Commit and push each reviewed increment with its tests and update the evidence t
 | `apk-signing` environment | Download the unsigned artifact from the same run, check its hash, align and sign it, verify the APK and retain it with its SHA-256 checksum and signer fingerprint | Signing secrets only. No repository write or project build scripts |
 | `apk-release` environment | Recheck hashes and upload the signed APK, checksums and fingerprint to a draft release. Mark RC tags as prereleases | Contents write. No signing secrets |
 
-### Automatic master test APKs
+### Automatic master releases
 
-Each push to `master` (including a merged pull request) has a separate run of [CI](.github/workflows/ci.yml). After checks pass, the workflow signs one universal ARM APK and publishes a [GitHub prerelease](https://github.com/stdll00/AndroidTVRDP/releases) named `master-<CI run number>-<short SHA>`. The package is `com.stdll00.androidtvrdp.debug`. The version code is 1000 plus the CI run number. Reruns keep their original number. Preserve this sequence if replacing the workflow. Production tags use the separate release workflow.
+Each push to `master` (including a merged pull request) has a separate run of [CI](.github/workflows/ci.yml). CI runs the Android release tasks with `-PandroidTvRdpMasterRelease=true`. After checks pass, the workflow signs one universal ARM APK, checks the asset hashes and publishes a regular [GitHub Release](https://github.com/stdll00/AndroidTVRDP/releases/latest) tagged `master-<CI run number>-<short SHA>`. For upgrades, master releases retain the original `com.stdll00.androidtvrdp.debug` package ID and distribution certificate. The release build disables debugging and the signing job rejects debuggable APKs. The version code is 1000 plus the CI run number. Reruns keep their original number. Preserve this sequence if replacing the workflow. A delayed build checks for newer published master releases before claiming Latest. Protected version tags use the separate release workflow.
 
 Configure the repository Actions secret `TEST_APK_SIGNING` once with a GitHub CLI account that can write Actions secrets for `stdll00/AndroidTVRDP`. From the repository root, run the following command with the directory containing the existing `test-distribution.p12` and `keystore.pass` files.
 
@@ -47,7 +47,7 @@ A missing secret fails the signing job. After configuration, rerun failed jobs f
 
 Update an older Master or Input first test APK signed with the shared key in place to preserve settings. The old AVC420 preview used `com.stdll00.androidtvrdp.avc`. Recreate any profiles stored there in the unified app before removing the preview. An APK from before the signer was unified requires a one-time uninstall because its signer differs. Uninstalling removes the app's saved profiles.
 
-### Connect the Android project
+### Protected version tags
 
 The root Gradle wrapper and `:app` module pin the SDK, NDK and CMake. The workflows use JDK 17. The `androidTvRdpVersionName` Gradle property sets the release version name. Review each version code increase in source. The expected unsigned APK is `app/build/outputs/apk/release/app-release-unsigned.apk`. Run the [API 28 local smoke test](tools/rdp-lab/README.md) and qualify the actual release APK on both devices.
 
@@ -68,6 +68,6 @@ Run zipalign before apksigner. Verify alignment and run `apksigner verify --verb
 
 Record model, firmware, API, ABI list, remote model, host build and policy, display mode, network, APK digest and each [specification](SPEC.md) test result. Exercise clean sideload and upgrade from the last signed version. For the first release, rehearse an upgrade from a lower-code internal build signed by the same key. Verify preserved encrypted profiles, capture consent reset and credential deletion. Use synthetic accounts and redact identifiers.
 
-Block stable release on failed required tests. Mark unsupported capture combinations explicitly and require a positive end-to-end test for each advertised capture path. If hardware is unavailable, keep the affected claim unverified and limit distribution to clearly labeled test builds.
+Block stable release on failed required tests. Mark unsupported capture combinations explicitly and require a positive end-to-end test for each advertised capture path. If hardware is unavailable, document pending qualification and avoid claims of device verification.
 
 For a regression, flag the affected release, halt rollout and ship the last good source with a higher versionCode and the same signing key. Check data migration compatibility before rollback. Avoid uninstalling as a routine recovery step because it destroys local credentials.
