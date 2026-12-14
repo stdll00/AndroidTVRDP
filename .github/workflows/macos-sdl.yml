@@ -1,0 +1,29 @@
+name: macOS SDL Shadow
+on:
+  push:
+    branches: [feature/macos-sdl-shadow]
+  pull_request:
+    paths:
+      - macos/**
+      - third_party/FreeRDP
+      - .github/workflows/macos-sdl.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: brew install cmake ninja pkgconf openssl@3 sdl3 sdl3_ttf jansson
+      - run: ./macos/build.sh
+      - name: Verify SDL exposes Windows shadowing
+        run: |
+          client="macos/build/Shadow RDP.app/Contents/MacOS/sdl-freerdp"
+          "$client" /help > "$RUNNER_TEMP/help.txt" 2>&1 || cat "$RUNNER_TEMP/help.txt"
+          grep '/shadow:' "$RUNNER_TEMP/help.txt"
