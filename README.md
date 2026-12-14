@@ -1,5 +1,7 @@
 # AndroidTVRDP
 
+[Mac 版 SDL クライアント（Windows Shadowing 対応）のビルドと使い方](macos/README.md)
+
 A standalone Remote Desktop (RDP) client for Android TV and Fire TV. The APK includes [FreeRDP](https://github.com/FreeRDP/FreeRDP/tree/master) and connects directly to an RDP server. Install the APK on the TV, enable Remote Desktop on a supported PC and add the PC in the app. No companion app, relay, Docker container or separate FreeRDP installation is required.
 
 The client opens the remote desktop. Gaming with a TV remote is a primary use case. The current in-session controls cover arrows, Enter and Escape. Applications requiring mouse input or full keyboard typing need additional controls. The priority devices are the Aladdin X2 Plus on Android 9 and the third-generation Fire TV Cube.

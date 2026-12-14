@@ -1,0 +1,51 @@
+name: macOS SDL Shadow
+on:
+  push:
+    branches: [feature/macos-sdl-shadow]
+  pull_request:
+    paths:
+      - macos/**
+      - third_party/FreeRDP
+      - .github/workflows/macos-sdl.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: brew install cmake ninja pkgconf openssl@3 sdl3 sdl3_ttf jansson dylibbundler
+      - name: Test credential paste with an isolated SDL clipboard
+        run: |
+          c++ -std=c++17 macos/TestDialogPaste.cpp $(pkg-config --cflags --libs sdl3) -o "$RUNNER_TEMP/test-paste"
+          "$RUNNER_TEMP/test-paste"
+      - run: ./macos/build.sh
+      - name: Create DMG
+        run: |
+          mkdir -p "$RUNNER_TEMP/distribution"
+          ditto "macos/build/Shadow RDP.app" "$RUNNER_TEMP/distribution/Shadow RDP.app"
+          hdiutil create \
+            -volname "Shadow RDP" \
+            -srcfolder "$RUNNER_TEMP/distribution" \
+            -format UDZO \
+            "macos/build/ShadowRDP.dmg"
+
+      - name: Test launcher and SDL from mounted DMG
+        timeout-minutes: 2
+        run: |
+          mount="$RUNNER_TEMP/Shadow RDP"
+          hdiutil attach macos/build/ShadowRDP.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          ./macos/verify-app.sh "$mount/Shadow RDP.app"
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowRDP-macOS-${{ runner.arch }}
+          path: macos/build/ShadowRDP.dmg
