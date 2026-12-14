@@ -155,7 +155,15 @@ shot shadow-control
 check_mode SHADOW_CONTROL
 key DPAD_CENTER
 sleep 1
+# Android 9 TV can show the IME after injected text. Dismiss it as a remote user would.
+adb shell uiautomator dump /sdcard/signin.xml || adb shell test -s /sdcard/signin.xml
+adb shell cat /sdcard/signin.xml | grep 'password="true"' >/dev/null
 adb shell input text localdummy
+sleep 1
+if adb shell dumpsys input_method | grep 'mInputShown=true' >/dev/null; then
+    key BACK
+    sleep 1
+fi
 key DPAD_DOWN DPAD_DOWN DPAD_CENTER
 sleep 4
 shot shadow-denied

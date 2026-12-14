@@ -298,8 +298,9 @@ final class TvUi {
         field.setTextColor(WHITE);
         field.setHintTextColor(MUTED);
         field.setText(value);
-        field.setInputType(type);
+        // setSingleLine replaces the password transformation on Android 9.
         field.setSingleLine(true);
+        field.setInputType(type);
         field.setSaveEnabled(false);
         field.setSelectAllOnFocus(true);
         field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
