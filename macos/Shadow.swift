@@ -105,7 +105,7 @@ struct ConnectionView: View {
                 DispatchQueue.main.async {
                     client = nil
                     status = stopping ? "切断しました" : result.message
-                    if !stopping && (result.signal || result.status != 0) {
+                    if !stopping {
                         details = String(result.output.suffix(3000))
                     }
                 }

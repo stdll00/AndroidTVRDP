@@ -20,6 +20,8 @@ struct Tests {
         }
         let failure = ClientExit(status: 6, signal: true, output: "dyld[42]: Library not loaded")
         precondition(failure.message.contains("ライブラリ"))
+        let smb = ClientExit(status: 1, signal: false, output: "SMB connection to host failed")
+        precondition(smb.message.contains("TCP 445"))
         if CommandLine.arguments.count == 2 {
             let app = Bundle(path: CommandLine.arguments[1])!
             let done = DispatchSemaphore(value: 0)

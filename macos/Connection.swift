@@ -48,8 +48,8 @@ struct ClientExit {
         }
         if signal { return "SDL が異常終了しました（シグナル \(status)）。" }
         if output.contains("ERRCONNECT_LOGON_FAILURE") { return "認証に失敗しました。ユーザー名とパスワードを確認してください。" }
-        if output.contains("smb2_connect_share") { return "SMB 接続に失敗しました。接続先、アカウント、TCP 445 を確認してください。" }
-        if status == 0 { return "切断しました" }
+        if output.contains("SMB connection to") { return "SMB 接続に失敗しました。接続先、アカウント、TCP 445 を確認してください。" }
+        if status == 0 { return "SDL が終了しました。" }
         return "接続が終了しました（\(status)）。接続先、権限、認証情報を確認してください。"
     }
 }
