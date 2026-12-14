@@ -21,6 +21,10 @@ jobs:
           submodules: true
           persist-credentials: false
       - run: brew install cmake ninja pkgconf openssl@3 sdl3 sdl3_ttf jansson dylibbundler
+      - name: Test credential paste with an isolated SDL clipboard
+        run: |
+          c++ -std=c++17 macos/TestDialogPaste.cpp $(pkg-config --cflags --libs sdl3) -o "$RUNNER_TEMP/test-paste"
+          "$RUNNER_TEMP/test-paste"
       - run: ./macos/build.sh
       - name: Create DMG
         run: |

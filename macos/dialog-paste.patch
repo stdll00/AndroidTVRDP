@@ -1,0 +1,26 @@
+--- a/client/SDL/SDL3/dialogs/sdl_input_widget_pair_list.cpp
++++ b/client/SDL/SDL3/dialogs/sdl_input_widget_pair_list.cpp
+@@ -19,2 +19,3 @@
+  */
++#include "DialogPaste.hpp"
+ #include <cassert>
+@@ -176,2 +177,4 @@
+ 					case SDL_EVENT_KEY_DOWN:
++						if (!pasteIntoDialog(event.key, get(m_currentActiveTextInput).get()))
++							throw std::exception();
+ 						if (!event.key.repeat)
+@@ -217,14 +220,2 @@
+ 								break;
+-							case SDLK_V:
+-								if ((event.key.mod & SDL_KMOD_CTRL) != 0)
+-								{
+-									auto cur = get(m_currentActiveTextInput);
+-									if (cur)
+-									{
+-										auto text = SDL_GetClipboardText();
+-										if (!cur->set_str(text))
+-											throw std::exception();
+-									}
+-								}
+-								break;
+ 							default:

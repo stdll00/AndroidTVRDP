@@ -2,6 +2,10 @@
 
 GitHub Actions の DMG は Apple Silicon（ARM64）向けです。DMG を開き、Shadow RDP.app 全体をアプリケーションにコピーしてください。接続画面は SwiftUI、認証・証明書の確認・リモート画面と入力は FreeRDP の SDL3 クライアントが担当します。Android 版と同じ FreeRDP サブモジュールを使います。
 
+## パスワードの貼り付け
+
+証明書の名前が接続先と違う場合は、接続先 PC で RDP 証明書の SHA-256 指紋を確認し、一致するまで認証を進めないでください。認証ダイアログの Password 欄をクリックし、⌘V または Ctrl+V を押すと、その欄の内容全体が置き換わります。貼り付けだけでは送信されません。接続後のリモート画面のキー操作には影響しません。
+
 ## ビルド
 
 Xcode Command Line Tools と Homebrew を用意し、リポジトリのルートで実行してください。

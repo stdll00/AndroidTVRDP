@@ -26,8 +26,15 @@ cmake -G Ninja -S "$smb" -B "$build/smb" -DCMAKE_BUILD_TYPE=Release \
     -DENABLE_UTILS=OFF -DENABLE_LIBQUIC=OFF -DENABLE_RDMA=OFF
 cmake --build "$build/smb" --target install
 
-rdp="$build/rdp"
-cmake -G Ninja -S ../third_party/FreeRDP -B "$rdp" -DCMAKE_BUILD_TYPE=Release \
+# Patch an isolated export so the Android submodule stays untouched.
+test -f ../third_party/FreeRDP/CMakeLists.txt || { echo "Initialize third_party/FreeRDP first" >&2; exit 1; }
+source_dir="$build/freerdp-$(git -C ../third_party/FreeRDP rev-parse HEAD)"
+mkdir -p "$source_dir"
+git -C ../third_party/FreeRDP archive HEAD | tar -xf - -C "$source_dir"
+patch -d "$source_dir" -p1 < dialog-paste.patch
+cp DialogPaste.hpp "$source_dir/client/SDL/SDL3/dialogs/"
+rdp="$build/rdp-sdl"
+cmake -G Ninja -S "$source_dir" -B "$rdp" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" \
     -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF -DBUILD_SHARED_LIBS=OFF \
     -DWITH_CLIENT_SDL=ON -DWITH_CLIENT_SDL2=OFF -DWITH_CLIENT_SDL3=ON \
