@@ -41,6 +41,12 @@ grep -q '^#define WITH_LIBSMB2' "$rdp/include/freerdp/config.h" || {
 }
 cmake --build "$rdp" --target sdl3-freerdp
 cp "$rdp/client/SDL/SDL3/sdl-freerdp" "$contents/MacOS/"
+# The destination Mac may not have Homebrew or the same library versions.
+dylibbundler -b -od -x "$contents/MacOS/sdl-freerdp" \
+    -d "$contents/Frameworks" -p '@executable_path/../Frameworks/'
+for lib in "$contents"/Frameworks/*.dylib; do
+    codesign --force --sign - "$lib"
+done
 codesign --force --sign - "$contents/MacOS/sdl-freerdp"
 codesign --force --sign - "$build/Shadow RDP.app"
 codesign --verify --deep --strict "$build/Shadow RDP.app"

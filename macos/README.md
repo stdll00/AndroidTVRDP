@@ -1,6 +1,6 @@
 # Shadow RDP for Mac
 
-macOS 13 以降を対象にしたローカルビルド版です。接続画面は SwiftUI、認証・証明書の確認・リモート画面と入力は FreeRDP の SDL3 クライアントが担当します。Android 版と同じ FreeRDP サブモジュールを使います。
+GitHub Actions の DMG は Apple Silicon 向けです。DMG を開き、Shadow RDP.app 全体をアプリケーションにコピーしてください。接続画面は SwiftUI、認証・証明書の確認・リモート画面と入力は FreeRDP の SDL3 クライアントが担当します。Android 版と同じ FreeRDP サブモジュールを使います。
 
 ## ビルド
 
@@ -8,12 +8,12 @@ Xcode Command Line Tools と Homebrew を用意し、リポジトリのルート
 
 ```sh
 git submodule update --init third_party/FreeRDP
-brew install cmake ninja pkgconf openssl@3 sdl3 sdl3_ttf jansson
+brew install cmake ninja pkgconf openssl@3 sdl3 sdl3_ttf jansson dylibbundler
 ./macos/build.sh
 open "macos/build/Shadow RDP.app"
 ```
 
-ビルド時に libsmb2 7.0.0 を取得し、コミットを確認して静的にリンクします。設定テストに失敗した場合や FreeRDP で SMB が無効な場合はビルドを中止します。アプリはローカル署名で、実行時も Homebrew の共有ライブラリを使います。別の Mac ではその Mac 上でビルドしてください。
+ビルド時に libsmb2 7.0.0 を取得し、コミットを確認して静的にリンクします。設定テストに失敗した場合や FreeRDP で SMB が無効な場合はビルドを中止します。アプリには SDL、OpenSSL などの共有ライブラリを同梱し、ローカル署名します。実行用 Mac に Homebrew は不要です。Apple の公証は受けていません。
 
 ## Windows セッションを共有する
 
@@ -30,8 +30,4 @@ open "macos/build/Shadow RDP.app"
 - 操作を依頼し、拒否で終了すること、再接続して承認された場合にキーボードとマウスが使えることを確認します。
 - 「切断」後も相手のデスクトップが開いたままであることを確認します。
 
-接続エラーの詳細はターミナルで次のように起動して確認できます。ログには接続先やユーザー名が含まれる場合があります。
-
-```sh
-"macos/build/Shadow RDP.app/Contents/MacOS/ShadowRDP"
-```
+「切断」が表示されているのに認証画面が見えない場合は「SDL を表示」を押してください。接続に失敗したときは「エラーの詳細」で終了時のログを確認できます。ログはメモリ上だけに保持し、次の接続時に消去します。共有する場合は接続先やユーザー名を伏せてください。
