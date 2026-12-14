@@ -58,7 +58,10 @@ def main():
                 time.sleep(0.025)
             time.sleep(0.15)
             continue
-        for _ in range(12):
+        # Capture speed varies by runner. Allow the same ten seconds as the
+        # draw-log path and keep the entire wait in the latency sample.
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
             capture_start = time.monotonic_ns()
             observed = screenshot_color(adb)
             capture_end = time.monotonic_ns()
