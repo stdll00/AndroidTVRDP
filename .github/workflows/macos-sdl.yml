@@ -13,9 +13,7 @@ permissions:
 
 jobs:
   build:
-    # Keep the branch artifact on Apple Silicon. Exercise the same DMG on
-    # Intel in the PR check, using a separate hosted runner pool.
-    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}
+    runs-on: macos-15
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

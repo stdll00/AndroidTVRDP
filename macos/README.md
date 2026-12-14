@@ -1,6 +1,6 @@
 # Shadow RDP for Mac
 
-GitHub Actions ではブランチへの push で Apple Silicon 版（ARM64）、プルリクエストで Intel 版（X64）の DMG を作ります。DMG を開き、Shadow RDP.app 全体をアプリケーションにコピーしてください。接続画面は SwiftUI、認証・証明書の確認・リモート画面と入力は FreeRDP の SDL3 クライアントが担当します。Android 版と同じ FreeRDP サブモジュールを使います。
+GitHub Actions の DMG は Apple Silicon（ARM64）向けです。DMG を開き、Shadow RDP.app 全体をアプリケーションにコピーしてください。接続画面は SwiftUI、認証・証明書の確認・リモート画面と入力は FreeRDP の SDL3 クライアントが担当します。Android 版と同じ FreeRDP サブモジュールを使います。
 
 ## ビルド
 
