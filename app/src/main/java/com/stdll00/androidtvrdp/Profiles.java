@@ -38,6 +38,8 @@ final class Profiles {
         String user = "";
         String pin = "";
         Resolution resolution = Resolution.HD;
+        ConnectionMode mode = ConnectionMode.RDP;
+        long sessionId;
         boolean avc420;
         boolean inputFirst;
         boolean showLatency;
@@ -98,8 +100,15 @@ final class Profiles {
                 p.sound = data.optBoolean("sound", true);
                 p.holdSelect = data.optBoolean("holdSelect");
                 p.tlsOnly = data.optBoolean("tlsOnly");
+                p.mode = ConnectionMode.valueOf(data.optString("mode", "RDP"));
+                if (p.mode.shadow()) {
+                    p.sessionId = ConnectionMode.parseSession(data.optString("sessionId"));
+                    if (p.sessionId == 0 || p.tlsOnly || p.user.isEmpty()) {
+                        continue;
+                    }
+                }
                 profiles.add(p);
-            } catch (JSONException ignored) {
+            } catch (JSONException | IllegalArgumentException ignored) {
                 // Ignore a damaged profile record.
             }
         }
@@ -112,6 +121,7 @@ final class Profiles {
             JSONObject data = new JSONObject()
                 .put("label", p.label).put("host", p.host).put("port", p.port)
                 .put("user", p.user).put("domain", p.domain).put("pin", p.pin)
+                .put("mode", p.mode.name()).put("sessionId", p.sessionId)
                 .put("desktopHeight", p.resolution.height).put("avc420", p.avc420).put("inputFirst", p.inputFirst)
                 .put("sound", p.sound).put("logLatency", p.logLatency)
                 .put("showLatency", p.showLatency).put("holdSelect", p.holdSelect).put("tlsOnly", p.tlsOnly);

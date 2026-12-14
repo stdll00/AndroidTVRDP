@@ -58,8 +58,9 @@ final class LatencyLog {
             JSONObject entry = new JSONObject()
                     .put("time", startedAt).put("durationMs", duration)
                     .put("desktopHeight", p.resolution.height).put("width", width).put("height", height)
-                    .put("inputFirst", p.inputFirst).put("avc420", p.avc420).put("decoder", decoder)
-                    .put("sound", p.sound).put("mic", mic).put("camera", camera)
+                    .put("mode", p.mode.name())
+                    .put("inputFirst", p.inputFirst && p.mode != ConnectionMode.SHADOW_VIEW).put("avc420", p.avc420).put("decoder", decoder)
+                    .put("sound", p.sound && !p.mode.shadow()).put("mic", mic).put("camera", camera)
                     .put("holdSelect", p.holdSelect).put("hudAtStart", hud)
                     .put("rttCount", rttCount).put("draws", draws);
             if (rttCount > 0) {
@@ -84,9 +85,22 @@ final class LatencyLog {
 
     static String describe(Context c, JSONObject entry) {
         Resolution requested = Resolution.load(entry);
-        String size = requested.label;
+        ConnectionMode mode;
+        try {
+            mode = ConnectionMode.valueOf(entry.optString("mode", "RDP"));
+        } catch (IllegalArgumentException ignored) {
+            return c.getString(R.string.no_samples);
+        }
+        String size = c.getString(mode.label);
         long draws = entry.optLong("draws");
-        if (draws > 0 && (requested.width != entry.optInt("width") || requested.height != entry.optInt("height"))) {
+        if (mode.shadow()) {
+            if (draws > 0) {
+                size += " · " + entry.optInt("width") + "×" + entry.optInt("height");
+            }
+        } else {
+            size += " · " + requested.label;
+        }
+        if (!mode.shadow() && draws > 0 && (requested.width != entry.optInt("width") || requested.height != entry.optInt("height"))) {
             size += " → " + entry.optInt("width") + "×" + entry.optInt("height");
         }
         String time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)

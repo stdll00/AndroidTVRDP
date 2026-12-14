@@ -1,4 +1,19 @@
 <resources>
+    <string name="connection_mode">接続モード</string>
+    <string name="mode_rdp">通常の RDP</string>
+    <string name="mode_view">Shadow · 表示のみ</string>
+    <string name="mode_control">Shadow · 操作可能</string>
+    <string name="session_id">Windows セッション ID</string>
+    <string name="session_help">PC で query session を実行し、共有するアクティブなセッションの ID を入力します。サインアウト後に ID が変わる場合があります。</string>
+    <string name="use_session">このセッションを使う</string>
+    <string name="bad_session">1 ～ 4294967295 のセッション ID を入力してください。</string>
+    <string name="shadow_size">解像度は PC の画面に合わせます</string>
+    <string name="shadow_start">起動時に接続確認を表示</string>
+    <string name="shadow_nla">Windows アカウントが必要です。PC の編集画面で「TLS のみ」をオフにしてください。</string>
+    <string name="shadow_notice">接続前に PC とセッション ID を確認してください。画面共有の前に SMB で Windows 認証を行い、PC 側に同意を求めます。信頼できるネットワークでお使いください。Shadow では音声、マイク、カメラの転送はオフです。</string>
+    <string name="shadow_wait">%1$s に画面共有を要求中… PC 側の確認画面をご覧ください。</string>
+    <string name="shadow_failed">共有できませんでした。セッション ID、認証情報、権限、PC 側の同意、ネットワークを確認してください。</string>
+    <string name="shadow_cert">共有セッションの証明書を招待情報と照合できませんでした。</string>
     <string name="welcome">PC に接続</string>
     <string name="intro">Windows PC を追加して、テレビからリモートデスクトップに接続できます。</string>
     <string name="add">接続先を追加</string>

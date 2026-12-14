@@ -1,4 +1,19 @@
 <resources>
+    <string name="connection_mode">Connection mode</string>
+    <string name="mode_rdp">Standard RDP</string>
+    <string name="mode_view">Shadow · View only</string>
+    <string name="mode_control">Shadow · Control</string>
+    <string name="session_id">Windows session ID</string>
+    <string name="session_help">Run query session on the PC. Enter the ID of the active session you want to share. The ID may change after sign-out.</string>
+    <string name="use_session">Use this session</string>
+    <string name="bad_session">Enter a session ID from 1 to 4294967295.</string>
+    <string name="shadow_size">Resolution follows the PC</string>
+    <string name="shadow_start">Show session confirmation at launch</string>
+    <string name="shadow_nla">Shadow requires a Windows account. Turn off TLS only in the PC editor.</string>
+    <string name="shadow_notice">Check the PC and session ID before connecting. Windows authenticates over SMB before the desktop connection and requests consent on the PC. Use a trusted network. Audio, microphone and camera forwarding are off in Shadow mode.</string>
+    <string name="shadow_wait">Requesting session sharing on %1$s… Check the PC for a consent prompt.</string>
+    <string name="shadow_failed">Could not share the Windows session. Check the ID, credentials, permissions, consent and network access.</string>
+    <string name="shadow_cert">The shared session certificate could not be verified against its invitation.</string>
     <string name="welcome">Connect to your PC</string>
     <string name="intro">Add a Windows PC to open its remote desktop on this TV.</string>
     <string name="add">Add a connection</string>

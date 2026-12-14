@@ -31,14 +31,17 @@ public final class LibFreeRDP {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Listener listener;
     private final long instance;
+    private final boolean viewOnly;
     private boolean closing;
 
-    private LibFreeRDP(long instance, Listener listener) {
+    private LibFreeRDP(long instance, boolean viewOnly, Listener listener) {
+        this.viewOnly = viewOnly;
         this.instance = instance;
         this.listener = listener;
     }
 
-    public static LibFreeRDP connect(Context context, String[] options, boolean inputFirst, Listener listener) {
+    public static LibFreeRDP connect(Context context, String[] options, boolean inputFirst,
+                                     long shadowSession, boolean control, Listener listener) {
         if (active != null) {
             throw new IllegalStateException("Wait for the previous session to close.");
         }
@@ -46,13 +49,14 @@ public final class LibFreeRDP {
         if (handle == 0) {
             throw new IllegalStateException("FreeRDP could not initialize.");
         }
-        if (!freerdp_parse_arguments(handle, options) || !requireCertificate(handle)) {
+        if (!freerdp_parse_arguments(handle, options) || !requireCertificate(handle)
+                || !checkSessionMode(handle, shadowSession, control)) {
             freerdp_free(handle);
             throw new IllegalStateException("FreeRDP rejected the connection configuration.");
         }
         setInputPriority(handle, inputFirst);
         observeNetworkRtt(handle);
-        LibFreeRDP connection = new LibFreeRDP(handle, listener);
+        LibFreeRDP connection = new LibFreeRDP(handle, shadowSession != 0 && !control, listener);
         active = connection;
         if (!freerdp_connect(handle)) {
             active = null;
@@ -67,7 +71,7 @@ public final class LibFreeRDP {
     }
 
     public void sendKey(int virtualKey, boolean down) {
-        if (!closing && active == this) {
+        if (!viewOnly && !closing && active == this) {
             freerdp_send_key_event(instance, virtualKey, down);
         }
     }
@@ -183,6 +187,7 @@ public final class LibFreeRDP {
     private static native boolean freerdp_has_camera_redirection();
     private static native String freerdp_get_last_error_string(long handle);
     private static native boolean freerdp_update_graphics(long handle, Bitmap bitmap, int x, int y, int w, int h);
+    private static native boolean checkSessionMode(long handle, long shadowSession, boolean control);
     private static native boolean requireCertificate(long handle);
     private static native void observeNetworkRtt(long handle);
     private static native void setInputPriority(long handle, boolean enabled);

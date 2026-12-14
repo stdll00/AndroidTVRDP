@@ -38,6 +38,8 @@ prefs = ET.Element("map")
 for name, quality in (("Gaming PC", True), ("Studio", False)):
     profile = dict(label=name, host="127.0.0.1", port=3390, domain="", user="",
                    tlsOnly=True, quality=quality, sound=False, pin=sys.argv[1])
+    if name == "Studio":
+        profile.update(tlsOnly=False, user="lab", port=3389)
     ET.SubElement(prefs, "string", name="profile-" + name).text = json.dumps(profile)
 sys.stdout.buffer.write(ET.tostring(prefs, encoding="utf-8", xml_declaration=True))
 PY
@@ -50,7 +52,7 @@ shot editor-options
 key BACK
 key DPAD_RIGHT DPAD_CENTER
 shot options
-key DPAD_CENTER
+key DPAD_DOWN DPAD_CENTER
 shot resolutions
 key DPAD_DOWN DPAD_CENTER
 shot uhd
@@ -109,3 +111,55 @@ adb shell uiautomator dump /sdcard/history.xml || adb shell test -s /sdcard/hist
 adb shell cat /sdcard/history.xml > "$REPORT/history.xml"
 grep -q 'RDP RTT' "$REPORT/history.xml"
 grep -q 'updates/s' "$REPORT/history.xml"
+
+# A separate loopback profile exercises both Windows modes. The lab has no
+# Windows session broker. A failed invitation must return home without a login.
+key BACK DPAD_DOWN DPAD_RIGHT DPAD_CENTER
+sleep 1
+key DPAD_CENTER
+shot connection-modes
+key DPAD_DOWN DPAD_CENTER
+shot shadow-session
+adb shell input text 7
+key DPAD_DOWN DPAD_CENTER
+sleep 1
+key DPAD_LEFT DPAD_CENTER
+shot shadow-view
+
+check_mode() {
+    adb shell run-as "$package" cat shared_prefs/profiles.xml | python3 -c '
+import json
+import sys
+import xml.etree.ElementTree as ET
+prefs = ET.parse(sys.stdin)
+def profile(name):
+    return json.loads(prefs.find(f".//string[@name=\"profile-{name}\"]").text)
+assert profile("Studio")["mode"] == sys.argv[1]
+assert profile("Studio")["sessionId"] == 7
+assert profile("Gaming PC")["mode"] == "RDP"
+assert prefs.find(".//string[@name=\"latency-Studio\"]") is None
+' "$1"
+}
+
+check_mode SHADOW_VIEW
+key DPAD_RIGHT DPAD_CENTER
+sleep 1
+key DPAD_CENTER
+sleep 1
+key DPAD_DOWN DPAD_CENTER
+sleep 1
+key DPAD_DOWN DPAD_CENTER
+sleep 1
+key DPAD_LEFT DPAD_CENTER
+shot shadow-control
+check_mode SHADOW_CONTROL
+key DPAD_CENTER
+sleep 1
+adb shell input text localdummy
+key DPAD_DOWN DPAD_DOWN DPAD_CENTER
+sleep 4
+shot shadow-denied
+adb shell uiautomator dump /sdcard/denied.xml || adb shell test -s /sdcard/denied.xml
+adb shell cat /sdcard/denied.xml > "$REPORT/denied.xml"
+grep -q 'Could not share the Windows session' "$REPORT/denied.xml"
+check_mode SHADOW_CONTROL
