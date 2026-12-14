@@ -27,3 +27,16 @@ jobs:
           client="macos/build/Shadow RDP.app/Contents/MacOS/sdl-freerdp"
           "$client" /help > "$RUNNER_TEMP/help.txt" 2>&1 || cat "$RUNNER_TEMP/help.txt"
           grep '/shadow:' "$RUNNER_TEMP/help.txt"
+      - name: Create DMG
+        run: |
+          hdiutil create \
+            -volname "Shadow RDP" \
+            -srcfolder "macos/build/Shadow RDP.app" \
+            -format UDZO \
+            "macos/build/ShadowRDP.dmg"
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowRDP-macOS
+          path: macos/build/ShadowRDP.dmg
