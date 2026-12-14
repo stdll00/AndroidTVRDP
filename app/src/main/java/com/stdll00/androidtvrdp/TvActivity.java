@@ -51,7 +51,7 @@ public final class TvActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final GameKeys keys = new GameKeys(main, new GameKeys.Sink() {
         @Override public void key(int vk, boolean down) {
-            if (connection != null) {
+            if (connection != null && request != null && request.profile.mode != ConnectionMode.SHADOW_VIEW) {
                 connection.sendKey(vk, down);
             }
         }
@@ -89,7 +89,9 @@ public final class TvActivity extends Activity {
 
     private void connectOnLaunch(Profiles.Profile profile) {
         preferredProfile = profile.id;
-        if (profile.pin.isEmpty()) {
+        // Shadow authenticates to Windows before receiving the listener certificate.
+        // Always ask for an explicit Connect on the TV, even for a saved password.
+        if (profile.mode.shadow() || profile.pin.isEmpty()) {
             connectPrompt(profile);
             return;
         }
@@ -156,15 +158,18 @@ public final class TvActivity extends Activity {
 
     private final class SessionOptions {
         private final Profiles.Profile draft = new Profiles.Profile();
-        private final Button resolution;
+        private final Button mode, resolution;
         private final Switch inputFirst, avc420, sound, showLatency, logLatency, alternate, startOnLaunch;
 
         SessionOptions(LinearLayout parent, Profiles.Profile original) {
             if (original != null) {
                 draft.resolution = original.resolution;
+                draft.mode = original.mode;
+                draft.sessionId = original.sessionId;
             } else if (Resolution.isUhd(getWindowManager().getDefaultDisplay().getMode())) {
                 draft.resolution = Resolution.UHD;
             }
+            mode = ui.button(parent, R.string.connection_mode, R.drawable.ic_pc, this::chooseMode);
             resolution = ui.button(parent, R.string.resolution, R.drawable.ic_pc, null);
             resolution.setText(resolutionLabel(draft));
             resolution.setOnClickListener(view -> chooseResolution(draft, resolution));
@@ -176,11 +181,86 @@ public final class TvActivity extends Activity {
             logLatency = ui.toggle(parent, R.string.log_latency, original == null || original.logLatency);
             alternate = ui.toggle(parent, R.string.hold, original != null && original.holdSelect);
             startOnLaunch = ui.toggle(parent, R.string.startup, original != null && profiles.startsOnLaunch(original));
+            refreshMode();
+        }
+
+        private void refreshMode() {
+            boolean shadow = draft.mode.shadow();
+            mode.setText(draft.mode.describe(TvActivity.this, draft.sessionId));
+            resolution.setEnabled(!shadow);
+            resolution.setText(shadow ? getString(R.string.shadow_size) : resolutionLabel(draft));
+            sound.setEnabled(!shadow);
+            inputFirst.setEnabled(draft.mode != ConnectionMode.SHADOW_VIEW);
+            startOnLaunch.setText(shadow ? R.string.shadow_start : R.string.startup);
+        }
+
+        private void chooseMode() {
+            LinearLayout choices = ui.column();
+            choices.setPadding(ui.dp(22), ui.dp(18), ui.dp(22), ui.dp(18));
+            choices.addView(ui.title(getString(R.string.connection_mode), 22));
+            AlertDialog dialog = new AlertDialog.Builder(TvActivity.this).setView(ui.scroll(choices)).create();
+            Button selected = null;
+            for (ConnectionMode choice : ConnectionMode.values()) {
+                Button button = ui.button(choices, choice.label, 0, () -> {
+                    dialog.dismiss();
+                    if (choice.shadow()) {
+                        chooseSession(choice);
+                    } else {
+                        draft.mode = choice;
+                        refreshMode();
+                    }
+                });
+                if (draft.mode == choice) {
+                    selected = button;
+                }
+            }
+            dialog.show();
+            dialog.getWindow().setBackgroundDrawable(ui.box(0xff161425, 0, 16));
+            if (selected != null) {
+                selected.requestFocus();
+            }
+        }
+
+        private void chooseSession(ConnectionMode choice) {
+            LinearLayout form = ui.column();
+            form.setPadding(ui.dp(22), ui.dp(18), ui.dp(22), ui.dp(18));
+            form.addView(ui.title(getString(choice.label), 22));
+            ui.gap(form, 10);
+            form.addView(ui.text(getString(R.string.session_help), 16, TvUi.MUTED));
+            ui.gap(form, 12);
+            EditText id = ui.field(form, R.string.session_id,
+                    draft.sessionId == 0 ? "" : Long.toString(draft.sessionId), InputType.TYPE_CLASS_NUMBER);
+            AlertDialog dialog = new AlertDialog.Builder(TvActivity.this).setView(ui.scroll(form)).create();
+            Button apply = ui.button(form, R.string.use_session, 0, () -> {
+                long session = ConnectionMode.parseSession(value(id));
+                if (session == 0) {
+                    id.setError(getString(R.string.bad_session));
+                    id.requestFocus();
+                    return;
+                }
+                draft.sessionId = session;
+                draft.mode = choice;
+                refreshMode();
+                dialog.dismiss();
+            });
+            ui.linkFields(new EditText[] {id}, apply, apply);
+            dialog.show();
+            dialog.getWindow().setBackgroundDrawable(ui.box(0xff161425, 0, 16));
+            id.requestFocus();
+        }
+
+        boolean validFor(boolean tlsOnly) {
+            if (draft.mode.shadow() && tlsOnly) {
+                Toast.makeText(TvActivity.this, R.string.shadow_nla, Toast.LENGTH_LONG).show();
+                mode.requestFocus();
+                return false;
+            }
+            return true;
         }
 
         void linkSave(Button save) {
             // ScrollView may consume a Down press to finish scrolling the final row.
-            for (View item : new View[] {resolution, inputFirst, avc420, sound, showLatency,
+            for (View item : new View[] {mode, resolution, inputFirst, avc420, sound, showLatency,
                     logLatency, alternate, startOnLaunch}) {
                 item.setOnKeyListener((view, code, event) -> {
                     if (code != KeyEvent.KEYCODE_DPAD_LEFT
@@ -196,6 +276,8 @@ public final class TvActivity extends Activity {
         }
 
         void save(Profiles.Profile p) {
+            p.mode = draft.mode;
+            p.sessionId = draft.mode.shadow() ? draft.sessionId : 0;
             p.resolution = draft.resolution;
             p.inputFirst = inputFirst.isChecked();
             p.avc420 = avc420.isChecked();
@@ -229,6 +311,9 @@ public final class TvActivity extends Activity {
         }
         LinearLayout actions = ui.actions(page);
         Button save = ui.button(actions, R.string.save, 0, () -> {
+            if (!settings.validFor(profile.tlsOnly)) {
+                return;
+            }
             settings.save(profile);
             showProfiles(null);
         });
@@ -248,7 +333,7 @@ public final class TvActivity extends Activity {
                     }));
         }
         settings.linkSave(save);
-        settings.resolution.requestFocus();
+        settings.mode.requestFocus();
     }
 
     private void edit(Profiles.Profile original) {
@@ -300,6 +385,9 @@ public final class TvActivity extends Activity {
             p.domain = value(domain);
             p.user = value(user);
             p.tlsOnly = tls.isChecked();
+            if (!settings.validFor(p.tlsOnly)) {
+                return;
+            }
             if (!p.tlsOnly && p.user.isEmpty()) {
                 user.setError(getString(R.string.bad_user));
                 user.requestFocus();
@@ -336,7 +424,7 @@ public final class TvActivity extends Activity {
                 }));
         }
         ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
-        ui.linkFields(new EditText[] {label, host, port, user, domain}, settings.resolution, save);
+        ui.linkFields(new EditText[] {label, host, port, user, domain}, settings.mode, save);
         label.requestFocus();
     }
 
@@ -398,9 +486,12 @@ public final class TvActivity extends Activity {
         LinearLayout body = ui.body(page, getString(R.string.connect_to, profile.label));
         LinearLayout details = ui.pane(body, R.string.signin);
         ui.gap(body, 24);
-        LinearLayout capture = ui.pane(body, R.string.capture);
+        boolean shadow = profile.mode.shadow();
+        LinearLayout capture = ui.pane(body, shadow ? R.string.connection_mode : R.string.capture);
         String account = profile.tlsOnly ? "" : profile.user + "  ·  ";
-        details.addView(ui.text(account + profile.endpoint() + "  ·  " + profile.resolution.label, 16, TvUi.WHITE));
+        String target = shadow ? profile.host + "\n" + profile.mode.describe(this, profile.sessionId)
+                : profile.endpoint() + "  ·  " + profile.resolution.label;
+        details.addView(ui.text(account + target, 16, TvUi.WHITE));
         ui.gap(details, 14);
         boolean saved = profiles.hasPassword(profile);
         LinearLayout credentials = ui.column();
@@ -415,9 +506,12 @@ public final class TvActivity extends Activity {
         details.addView(ui.text(getString(profile.tlsOnly ? R.string.test_mode : R.string.warning), 15, TvUi.MUTED));
         Switch mic = ui.toggle(capture, R.string.mic, false);
         Switch camera = ui.toggle(capture, R.string.camera, false);
-        mic.setEnabled(hasInput());
-        camera.setEnabled(hasCamera());
-        if (!mic.isEnabled() || !camera.isEnabled()) {
+        mic.setEnabled(!shadow && hasInput());
+        camera.setEnabled(!shadow && hasCamera());
+        if (shadow) {
+            capture.removeAllViews();
+            capture.addView(ui.text(getString(R.string.shadow_notice), 16, TvUi.WHITE));
+        } else if (!mic.isEnabled() || !camera.isEnabled()) {
             capture.addView(ui.text(getString(R.string.disabled), 15, TvUi.MUTED));
         }
         LinearLayout actions = ui.actions(page);
@@ -455,6 +549,10 @@ public final class TvActivity extends Activity {
             }
         });
         ui.button(actions, R.string.back, R.drawable.ic_back, () -> showProfiles(null));
+        if (shadow) {
+            connect.setId(View.generateViewId());
+            remember.setNextFocusDownId(connect.getId());
+        }
         ui.linkFields(new EditText[] {password}, mic.isEnabled() ? mic : camera, remember);
         if (saved || profile.tlsOnly) {
             connect.requestFocus();
@@ -509,18 +607,20 @@ public final class TvActivity extends Activity {
         playing = false;
         editing = false;
         swallowGestureRelease = false;
-        LinearLayout list = statusPage(getString(R.string.connecting, current.profile.label));
+        LinearLayout list = statusPage(getString(current.profile.mode.shadow()
+                ? R.string.shadow_wait : R.string.connecting, current.profile.label));
         ui.button(list, R.string.cancel, 0, this::closeConnection).requestFocus();
         boolean benchmarkFrames = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
                 && getIntent().getBooleanExtra("rdp_benchmark_frames", false);
-        desktop = new DesktopView(this, benchmarkFrames, current.profile.resolution == Resolution.UHD, current.log);
+        desktop = new DesktopView(this, benchmarkFrames, current.uhd, current.log);
         current.benchmarkFrames = benchmarkFrames;
         try {
             if (current.camera && !LibFreeRDP.supportsCamera()) {
                 current.camera = false;
                 Toast.makeText(this, getString(R.string.no_camera), Toast.LENGTH_LONG).show();
             }
-            connection = LibFreeRDP.connect(this, current.options(), current.profile.inputFirst, current);
+            connection = LibFreeRDP.connect(this, current.options(), current.inputPriority(),
+                    current.profile.sessionId, current.profile.mode == ConnectionMode.SHADOW_CONTROL, current);
         } catch (RuntimeException | LinkageError error) {
             current.clearSecret();
             request = null;
@@ -531,7 +631,7 @@ public final class TvActivity extends Activity {
 
     private void enterDesktop() {
         playing = true;
-        if (request.profile.resolution == Resolution.UHD) {
+        if (request.uhd) {
             WindowManager.LayoutParams attributes = getWindow().getAttributes();
             attributes.preferredDisplayModeId = Resolution.uhdModeId(getWindowManager().getDefaultDisplay());
             getWindow().setAttributes(attributes);
@@ -573,19 +673,24 @@ public final class TvActivity extends Activity {
         controls.addView(ui.title(getString(R.string.controls), 23));
         ui.gap(controls, 7);
         String summary = desktop.summary();
+        if (request.profile.mode.shadow()) {
+            summary = request.profile.mode.describe(this, request.profile.sessionId) + "\n" + summary;
+        }
         if (request.profile.avc420) {
             String decoder = request.avcDecoder;
             summary += decoder == null ? "\n" + getString(R.string.requested) : "\nAVC420 · " + decoder;
         }
-        if (request.profile.inputFirst) {
+        if (request.inputPriority()) {
             summary += "\n" + getString(R.string.input_on);
         }
         controls.addView(ui.text(summary, 14, TvUi.MUTED));
         Button resume = ui.button(controls, R.string.resume, R.drawable.ic_arrow, this::resumeDesktop);
         ui.button(controls, request.profile.showLatency ? R.string.hide_latency : R.string.show_latency,
                 0, this::toggleLatencyHud);
-        ui.button(controls, R.string.escape, 0, () -> keys.tap(0x1B));
-        ui.button(controls, R.string.enter, 0, () -> keys.tap(0x0D));
+        if (request.profile.mode != ConnectionMode.SHADOW_VIEW) {
+            ui.button(controls, R.string.escape, 0, () -> keys.tap(0x1B));
+            ui.button(controls, R.string.enter, 0, () -> keys.tap(0x0D));
+        }
         ui.button(controls, request.camera || request.mic ? R.string.stop : R.string.disconnect,
                 0, this::closeConnection);
         FrameLayout.LayoutParams panel = new FrameLayout.LayoutParams(ui.dp(410), -2, Gravity.CENTER);
@@ -762,8 +867,10 @@ public final class TvActivity extends Activity {
     private final class Request implements LibFreeRDP.Listener {
         private final Profiles.Profile profile;
         private final boolean remember;
+        private final boolean uhd;
         private final LatencyLog log;
         private boolean benchmarkFrames;
+        private boolean entered;
         private char[] password;
         private boolean mic;
         private boolean camera;
@@ -780,8 +887,14 @@ public final class TvActivity extends Activity {
             this.log = profile.logLatency ? new LatencyLog() : null;
             this.password = password;
             this.remember = remember;
-            this.mic = mic;
-            this.camera = camera;
+            this.uhd = profile.mode.shadow() ? Resolution.isUhd(getWindowManager().getDefaultDisplay().getMode())
+                    : profile.resolution == Resolution.UHD;
+            this.mic = mic && !profile.mode.shadow();
+            this.camera = camera && !profile.mode.shadow();
+        }
+
+        boolean inputPriority() {
+            return profile.inputFirst && profile.mode != ConnectionMode.SHADOW_VIEW;
         }
 
         String[] options() {
@@ -790,10 +903,14 @@ public final class TvActivity extends Activity {
             String graphics = profile.avc420 ? "/gfx:AVC420,mask:0xfffffffc" : "/gfx:AVC420:off,AVC444:off";
             List<String> options = new ArrayList<>(Arrays.asList("androidtvrdp", "/v:" + profile.endpoint(),
                 profile.tlsOnly ? "/sec:tls" : "/sec:nla",
-                "/size:" + profile.resolution.width + "x" + profile.resolution.height,
                 "/network:lan", graphics, "-themes", "-wallpaper", "-menu-anims", "-clipboard",
                 "-auto-reconnect", "/log-level:WARN"));
-            if (profile.sound) {
+            if (profile.mode.shadow()) {
+                options.add(profile.mode.shadowArgument(profile.sessionId));
+            } else {
+                options.add("/size:" + profile.resolution.width + "x" + profile.resolution.height);
+            }
+            if (profile.sound && !profile.mode.shadow()) {
                 options.add("/sound");
             }
             if (mic) {
@@ -807,6 +924,12 @@ public final class TvActivity extends Activity {
 
         @Override
         public boolean verify(byte[] pem, String host, int port, int flags) {
+            // FreeRDP accepts the authenticated invitation fingerprint before this callback.
+            // A missing or mismatched listener certificate must never replace the normal RDP pin.
+            if (profile.mode.shadow()) {
+                reason = getString(R.string.shadow_cert);
+                return false;
+            }
             if (cancelled || flags != 0 || !profile.host.equalsIgnoreCase(host) || profile.port != port) {
                 reason = getString(R.string.unexpected);
                 return false;
@@ -871,7 +994,8 @@ public final class TvActivity extends Activity {
             if (profile.tlsOnly) {
                 return !cancelled;
             }
-            if (accepted == null || cancelled || password == null) {
+            // Only explicit Shadow connections may start SMB authentication before RDP TLS.
+            if ((!profile.mode.shadow() && accepted == null) || cancelled || password == null) {
                 return false;
             }
             user.setLength(0);
@@ -933,6 +1057,7 @@ public final class TvActivity extends Activity {
             if (log != null) {
                 log.start(profile.showLatency);
             }
+            entered = true;
             enterDesktop();
         }
 
@@ -951,6 +1076,9 @@ public final class TvActivity extends Activity {
             request = null;
             playing = false;
             overlay = null;
+            if (!cancelled && !entered && profile.mode.shadow() && reason == null) {
+                reason = getString(R.string.shadow_failed);
+            }
             showProfiles(reason != null && !cancelled ? reason : error);
         }
 

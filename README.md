@@ -14,6 +14,16 @@ The app supports Android 9 (API 28) and later and includes a TV profile editor, 
 
 In the default layout, the D-pad sends arrow keys, Select sends Enter, a short Back sends Escape and holding Back opens local session controls. Games must accept keyboard input and run inside a Windows RDP session.
 
+## Share an existing Windows session (experimental)
+
+On the Windows PC run `query session` and note the numeric ID of the active session you are authorized to share. Open **Options** next to the PC on the TV. Select **Standard RDP** to open the mode picker, choose **Shadow · View only** or **Shadow · Control**, enter the ID and choose **Use this session**. Press Left, save and connect. Check the PC and ID on the TV and approve sharing on Windows. IDs can change after sign-out. Choose **Standard RDP** again to resume ordinary logins.
+
+Shadow requires a Windows account with session sharing rights, NLA, a host policy that permits the requested access and a trusted network that allows SMB and the Windows shadow listener. The usual RDP port alone is insufficient. Keep these services private. Windows can deny the request. The app always requests consent and never falls back to a separate login. Startup opens a confirmation screen even with a saved password because SMB authentication precedes the RDP listener certificate check.
+
+The PC determines resolution. Audio, microphone and camera forwarding are disabled during sharing. View only suppresses remote keys. Hold Back (or Select if configured) for local controls. History records the mode and actual desktop size. Windows sharing, PC-side controllers and latency still need real-device validation.
+
+## Connection settings
+
 To open a particular PC when launching the app from the TV home screen, edit its profile, select **Connect to this PC when the app starts**, and save. Only one PC can be selected at a time. A new app launch connects immediately when the server is trusted and the login is saved. Otherwise, the app opens that PC's connection screen. Cancel returns to the connection list. To turn startup connection off, clear the same checkbox and save.
 
 Use the D-pad to choose a PC, press Select to connect, or move right to open **Options** for that PC. Press Left on any setting to jump to **Save connection**, then Select to save. Move right again to the pencil to edit the account. The interface follows the TV language for English and Japanese. In either screen, **Resolution** selects 720p, 1080p or 4K (3840 × 2160). New connections default to 4K when the TV is currently outputting 4K and to 720p otherwise. Existing connections retain their saved resolution. A 4K connection requests a dedicated 2160p surface even when Android renders its menus at 1080p. The RDP host, TV and HDMI output determine the actual resolution and refresh rate. For lower latency, try 720p.

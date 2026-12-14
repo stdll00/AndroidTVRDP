@@ -10,7 +10,7 @@ TARGETS = {
     "armeabi-v7a": ("arm-linux-androideabi", "ARM"),
     "arm64-v8a": ("aarch64-linux-android", "AArch64"),
 }
-REQUIRED = {"libfreerdp-android.so", "libfreerdp3.so", "libfreerdp-client3.so", "libwinpr3.so"}
+REQUIRED = {"libfreerdp-android.so", "libfreerdp3.so", "libfreerdp-client3.so", "libwinpr3.so", "libsmb2.so"}
 
 
 def inspect(readelf, files, machine):
@@ -44,6 +44,8 @@ def check(apk, ndk):
             if missing:
                 raise ValueError(f"{abi} missing FreeRDP libraries: {sorted(missing)}")
             needed, exports, imports = inspect(readelf, libs.values(), machine)
+            if "libsmb2.so" not in needed:
+                raise ValueError(f"{abi} missing FreeRDP shadow transport link")
             system = toolchain / "sysroot/usr/lib" / arch / "28"
             stubs = {p.name: p for p in system.glob("*.so")}
             missing = needed - libs.keys() - stubs.keys()

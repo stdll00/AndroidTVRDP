@@ -298,8 +298,9 @@ final class TvUi {
         field.setTextColor(WHITE);
         field.setHintTextColor(MUTED);
         field.setText(value);
-        field.setInputType(type);
+        // setSingleLine replaces the password transformation on Android 9.
         field.setSingleLine(true);
+        field.setInputType(type);
         field.setSaveEnabled(false);
         field.setSelectAllOnFocus(true);
         field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
@@ -339,7 +340,9 @@ final class TvUi {
         labels.addView(name);
         gap(labels, 3);
         String detail = startup ? activity.getString(R.string.auto) + "  ·  " : "";
-        TextView address = text(detail + profile.resolution.label + "  ·  " + profile.endpoint(), 14, MUTED);
+        String subtitle = profile.mode.shadow() ? profile.mode.describe(activity, profile.sessionId)
+                : profile.resolution.label + "  ·  " + profile.endpoint();
+        TextView address = text(detail + subtitle, 14, MUTED);
         address.setMaxLines(1);
         address.setEllipsize(TextUtils.TruncateAt.END);
         address.setDuplicateParentStateEnabled(true);

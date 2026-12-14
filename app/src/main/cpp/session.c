@@ -7,6 +7,29 @@
 #include "session_options.h"
 #include "android_jni_callback.h"
 
+#ifndef WITH_LIBSMB2
+#error "The TV client requires FreeRDP with Windows session shadow support"
+#endif
+
+// Fail closed before authentication if command-line parsing changed the intended
+// session, access level or consent policy. Never fall back to a regular logon.
+JNIEXPORT jboolean JNICALL
+Java_com_freerdp_freerdpcore_services_LibFreeRDP_checkSessionMode(
+    JNIEnv* env, jclass bridge, jlong handle, jlong shadowSession, jboolean control)
+{
+    const freerdp* instance = (const freerdp*)handle;
+    const rdpSettings* settings = instance->context->settings;
+    if (!freerdp_settings_get_bool(settings, FreeRDP_RemoteShadowMode))
+        return (shadowSession == 0 && !control) ? JNI_TRUE : JNI_FALSE;
+
+    return (shadowSession > 0 &&
+            shadowSession == freerdp_settings_get_uint32(settings, FreeRDP_RemoteShadowSessionId) &&
+            !!control == !!freerdp_settings_get_bool(settings, FreeRDP_RemoteShadowControl) &&
+            !freerdp_settings_get_bool(settings, FreeRDP_RemoteShadowNoConsentPrompt) &&
+            !freerdp_settings_get_bool(settings, FreeRDP_RemoteAssistanceRequestControl) &&
+            freerdp_settings_get_bool(settings, FreeRDP_NlaSecurity)) ? JNI_TRUE : JNI_FALSE;
+}
+
 static JavaVM* java_vm;
 static jclass bridge_class;
 static jmethodID verify_method;

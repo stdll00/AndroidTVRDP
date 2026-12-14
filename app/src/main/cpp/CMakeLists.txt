@@ -19,9 +19,10 @@ foreach(module IN LISTS modules)
   string(REPLACE "\${CMAKE_CURRENT_LIST_DIR}/../Studio/freeRDPCore/src/main/jniLibs"
     "\${CMAKE_BINARY_DIR}/dependencies" source "${source}")
   string(REPLACE "make -j SHLIB_EXT" "make -j2 SHLIB_EXT" source "${source}")
+  string(REPLACE "include(ExternalFreeRDP)" "include(TvSmb2)\ninclude(ExternalFreeRDP)" source "${source}")
   file(WRITE "${module}" "${source}")
 endforeach()
-list(PREPEND CMAKE_MODULE_PATH "${helpers}" "${FREERDP_SOURCE_DIR}/cmake")
+list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}" "${helpers}" "${FREERDP_SOURCE_DIR}/cmake")
 
 include(AndroidHelpers)
 detect_ndk_root(NDK_ROOT)
@@ -46,7 +47,7 @@ block(SCOPE_FOR VARIABLES PROPAGATE DEPS_INSTALL_DIR)
 endblock()
 
 # Gradle packages imported libraries linked to the JNI target.
-foreach(dependency IN ITEMS crypto ssl uriparser)
+foreach(dependency IN ITEMS crypto ssl uriparser smb2)
   set(binary "${DEPS_INSTALL_DIR}/lib/lib${dependency}.so")
   add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/lib${dependency}.so"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${binary}"
@@ -81,4 +82,4 @@ add_library(freerdp-android SHARED
   session.c)
 target_include_directories(freerdp-android PRIVATE "${bridge}" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(freerdp-android PRIVATE freerdp3-lib freerdp-client3-lib winpr3-lib
-  ssl-runtime crypto-runtime uriparser-runtime log dl jnigraphics)
+  ssl-runtime crypto-runtime uriparser-runtime smb2-runtime log dl jnigraphics)
