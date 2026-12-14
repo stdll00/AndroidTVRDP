@@ -114,8 +114,19 @@ grep -q 'updates/s' "$REPORT/history.xml"
 
 # A separate loopback profile exercises both Windows modes. The lab has no
 # Windows session broker. A failed invitation must return home without a login.
-key BACK DPAD_DOWN DPAD_RIGHT DPAD_CENTER
-sleep 1
+# BACK rebuilds the profile list. Wait for it to settle before navigating
+# so the first DOWN cannot be consumed by the old options screen.
+expect_screen() {
+    local path="/sdcard/$1.xml"
+    adb shell uiautomator dump "$path" || adb shell test -s "$path"
+    adb shell cat "$path" > "$REPORT/$1.xml"
+    grep -Fq "$2" "$REPORT/$1.xml"
+}
+
+key BACK
+expect_screen profiles 'Remote desktops'
+key DPAD_DOWN DPAD_RIGHT DPAD_CENTER
+expect_screen studio 'Options · Studio'
 key DPAD_CENTER
 shot connection-modes
 key DPAD_DOWN DPAD_CENTER
