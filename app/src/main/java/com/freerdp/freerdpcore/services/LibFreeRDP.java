@@ -34,6 +34,12 @@ public final class LibFreeRDP {
     private final boolean viewOnly;
     private boolean closing;
 
+    // FreeRDP's android_jni_callback.c constructs this object in JNI_OnLoad
+    // to resolve static callbacks. It never owns a session or becomes active.
+    private LibFreeRDP() {
+        this(0, true, null);
+    }
+
     private LibFreeRDP(long instance, boolean viewOnly, Listener listener) {
         this.viewOnly = viewOnly;
         this.instance = instance;
