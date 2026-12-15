@@ -1,5 +1,11 @@
 # Local lab results
 
+## Android TV 7.1 and 9 compatibility
+
+[Run 27](https://github.com/stdll00/AndroidTVRDP/actions/runs/49458772743) tested `feca381` on API 25 and 28 x86 Android TV images. Both jobs verified the running SDK, installed the client, migrated existing profiles and opened a 3840 × 2160 RDP desktop. Both detected two D-pad-triggered color changes, saved a latency entry and checked Windows Shadow mode selection and a denied invitation. The API 25 test caught a missing no-argument constructor during FreeRDP JNI initialization in an earlier revision.
+
+The emulator output was 720p. The two taps include ADB and screenshot overhead and are a functional check only. These runs do not measure TV gaming latency, qualify physical ARM devices, exercise audio or camera hardware, or demonstrate successful Windows session sharing.
+
 ## Android TV native optimization comparison · December 13, 2026
 
 The [first comparison](https://github.com/stdll00/AndroidTVRDP/actions/runs/49066995333) used `f62acd5`, the unmodified upstream Android event loop, a single Android 9 TV x86 emulator and a 720p Shadow desktop. Each build ran 35 Right taps with concurrent screen capture and 35 without it. Each pass excluded five warm-ups. The server received 140 key presses and 140 releases. Audio and sensors were disabled.

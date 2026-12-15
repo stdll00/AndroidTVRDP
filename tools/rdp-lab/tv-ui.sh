@@ -21,6 +21,24 @@ key() {
     adb shell input keyevent "$@"
 }
 
+# The RDP worker finishes asynchronously. Wait for the expected screen before
+# sending more keys, and never accept an XML dump from an earlier attempt.
+expect_screen() {
+    local path="/sdcard/$1.xml" attempt
+    for attempt in {1..5}; do
+        adb shell rm -f "$path"
+        if adb shell uiautomator dump "$path" || adb shell test -s "$path"; then
+            adb shell cat "$path" > "$REPORT/$1.xml"
+            if grep -Fq "$2" "$REPORT/$1.xml"; then
+                return 0
+            fi
+        fi
+        sleep 1
+    done
+    echo "Timed out waiting for $1 ($2)" >&2
+    return 1
+}
+
 launch
 shot welcome
 key DPAD_CENTER
@@ -82,14 +100,12 @@ sleep 1
 adb emu event send EV_KEY:158:0 EV_SYN:0:0
 sleep 1
 shot controls
-adb shell rm -f /sdcard/controls.xml
-adb shell uiautomator dump /sdcard/controls.xml || adb shell test -s /sdcard/controls.xml
-adb shell cat /sdcard/controls.xml > "$REPORT/controls.xml"
-grep -q '3840 × 2160' "$REPORT/controls.xml"
+expect_screen controls '3840 × 2160'
 # Disconnect from the session menu and check that recording works without the HUD.
 key DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
-sleep 2
+expect_screen disconnected 'Remote desktops'
 key DPAD_RIGHT DPAD_CENTER
+expect_screen history 'RDP RTT'
 shot history
 adb shell run-as "$package" cat shared_prefs/profiles.xml | python3 -c '
 import json
@@ -107,22 +123,12 @@ assert (entry["rttCount"] > 0) == ("rttAvgMs" in entry)
 assert not {"host", "user", "pin", "password", "domain", "label"}.intersection(entry)
 assert prefs.find(".//string[@name=\"latency-Studio\"]") is None
 '
-adb shell uiautomator dump /sdcard/history.xml || adb shell test -s /sdcard/history.xml
-adb shell cat /sdcard/history.xml > "$REPORT/history.xml"
-grep -q 'RDP RTT' "$REPORT/history.xml"
 grep -q 'updates/s' "$REPORT/history.xml"
 
 # A separate loopback profile exercises both Windows modes. The lab has no
 # Windows session broker. A failed invitation must return home without a login.
 # BACK rebuilds the profile list. Wait for it to settle before navigating
 # so the first DOWN cannot be consumed by the old options screen.
-expect_screen() {
-    local path="/sdcard/$1.xml"
-    adb shell uiautomator dump "$path" || adb shell test -s "$path"
-    adb shell cat "$path" > "$REPORT/$1.xml"
-    grep -Fq "$2" "$REPORT/$1.xml"
-}
-
 key BACK
 expect_screen profiles 'Remote desktops'
 key DPAD_DOWN DPAD_RIGHT DPAD_CENTER
@@ -176,9 +182,6 @@ if adb shell dumpsys input_method | grep 'mInputShown=true' >/dev/null; then
     sleep 1
 fi
 key DPAD_DOWN DPAD_DOWN DPAD_CENTER
-sleep 4
+expect_screen denied 'Could not share the Windows session'
 shot shadow-denied
-adb shell uiautomator dump /sdcard/denied.xml || adb shell test -s /sdcard/denied.xml
-adb shell cat /sdcard/denied.xml > "$REPORT/denied.xml"
-grep -q 'Could not share the Windows session' "$REPORT/denied.xml"
 check_mode SHADOW_CONTROL
