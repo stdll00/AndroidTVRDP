@@ -117,21 +117,19 @@ jobs:
           apk="signed/AndroidTVRDP-$TAG-universal.apk"
           "$tools/zipalign" -P 16 -f 4 unsigned/app-release-unsigned.apk "$temporary/aligned.apk"
           "$tools/apksigner" sign --ks "$temporary/release.keystore" --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --min-sdk-version 28 \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --min-sdk-version 25 \
             --v2-signing-enabled true --v4-signing-enabled false --out "$apk" "$temporary/aligned.apk"
           unset STORE_PASSWORD KEY_PASSWORD
 
           "$tools/zipalign" -c -P 16 4 "$apk"
-          "$tools/apksigner" verify --verbose --print-certs --min-sdk-version 28 "$apk" > "$temporary/signature.txt"
-          # API 28 and later prefer v3, so verify from API 24 to check v2 as well.
-          "$tools/apksigner" verify --verbose --min-sdk-version 24 "$apk" > "$temporary/signature-v2.txt"
-          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' "$temporary/signature-v2.txt"
+          "$tools/apksigner" verify --verbose --print-certs --min-sdk-version 25 "$apk" > "$temporary/signature.txt"
+          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' "$temporary/signature.txt"
           cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$temporary/signature.txt")"
           [[ "${cert,,}" == "${EXPECTED_CERT,,}" ]]
           printf '%s\n' "$cert" > signed/SIGNING-CERT-SHA256.txt
 
           "$tools/aapt" dump badging "$apk" > "$temporary/badging.txt"
-          grep -Fx "sdkVersion:'28'" "$temporary/badging.txt"
+          grep -Fx "sdkVersion:'25'" "$temporary/badging.txt"
           grep -F "versionName='${TAG#v}'" "$temporary/badging.txt"
           grep -E "^native-code:.*'arm64-v8a'" "$temporary/badging.txt"
           grep -E "^native-code:.*'armeabi-v7a'" "$temporary/badging.txt"

@@ -15,7 +15,11 @@ fi
 activity="$package/com.stdll00.androidtvrdp.TvActivity"
 container=tv-rdp-bench
 adb shell input keyevent 224
-adb shell wm dismiss-keyguard
+if (( $(adb shell getprop ro.build.version.sdk | tr -d '\r') >= 26 )); then
+    adb shell wm dismiss-keyguard
+else
+    adb shell input keyevent KEYCODE_MENU
+fi
 adb shell wm size 1280x720
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb shell settings put global "$setting" 0

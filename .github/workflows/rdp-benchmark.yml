@@ -14,10 +14,15 @@ defaults:
 
 jobs:
   measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(startsWith(github.ref_name, 'rdp-bench-unified-ui-') && '[25,28]' || '[28]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       ANDROID_SERIAL: emulator-5556
+      TV_IMAGE: system-images;android-${{ matrix.api }};android-tv;x86
       ANDROID_USER_HOME: ${{ github.workspace }}/.rdp-android
       ANDROID_AVD_HOME: ${{ github.workspace }}/.rdp-android/avd
       REPORT: ${{ github.workspace }}/benchmark-output
@@ -42,11 +47,11 @@ jobs:
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
           mkdir -p "$REPORT"
-      - name: Install Android 9 TV and build tools
+      - name: Install Android TV and build tools
         run: |
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 \
-            'platform-tools' 'emulator' 'system-images;android-28;android-tv;x86' \
+            'platform-tools' 'emulator' "$TV_IMAGE" \
             'platforms;android-35' 'build-tools;35.0.0' 'ndk;29.0.13113456' 'cmake;4.1.2'
       - name: Build the benchmark APKs and the local RDP server
         run: |
@@ -72,7 +77,7 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           mkdir -p "$ANDROID_AVD_HOME"
           printf 'no\n' | "$sdk/avdmanager" create avd --name rdp-bench \
-            --package 'system-images;android-28;android-tv;x86' --device tv_1080p
+            --package "$TV_IMAGE" --device tv_1080p
           test -f "$ANDROID_AVD_HOME/rdp-bench.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx rdp-bench
           printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -90,6 +95,7 @@ jobs:
             fi
             sleep 2
           done
+          "$adb" shell getprop ro.build.version.sdk | tr -d '\r' | grep -Fx '${{ matrix.api }}'
       - name: Verify RDP sessions and measure latency
         run: |
           bash tools/rdp-lab/benchmark-ci.sh
@@ -106,6 +112,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: rdp-benchmark-report
+          name: rdp-benchmark-report-api-${{ matrix.api }}
           path: ${{ env.REPORT }}
           retention-days: 7

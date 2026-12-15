@@ -6,10 +6,10 @@ The client opens the remote desktop. Gaming with a TV remote is a primary use ca
 
 **[Download the latest release APK](https://github.com/stdll00/AndroidTVRDP/releases/latest)** · Each published master build includes one universal APK for 32-bit and 64-bit ARM.
 
-The app supports Android 9 (API 28) and later and includes a TV profile editor, certificate verification, password storage and remote input. Install over the previous unified APK to keep saved connections. Hardware testing on the Aladdin X2 Plus and Fire TV Cube is still pending.
+The app supports Android 7.1 (API 25) and later and includes a TV profile editor, certificate verification, password storage and remote input. Install over the previous unified APK to keep saved connections. Hardware testing on the Aladdin X2 Plus and Fire TV Cube is still pending.
 
 - [Product specification](SPEC.md) covers remote-only setup, saved credentials, gameplay, sound, camera and microphone acceptance tests.
-- [Technical design](DESIGN.md) maps the TV UI to FreeRDP, explains the API 28 compatibility work and defines input, security and media behavior.
+- [Technical design](DESIGN.md) maps the TV UI to FreeRDP, explains the API 25 compatibility work and defines input, security and media behavior.
 - [APK delivery](RELEASE.md) documents GitHub Actions, signing, device qualification and publishing through GitHub Releases.
 
 In the default layout, the D-pad sends arrow keys, Select sends Enter, a short Back sends Escape and holding Back opens local session controls. Games must accept keyboard input and run inside a Windows RDP session.
@@ -47,6 +47,6 @@ git submodule update --init --recursive
 ./gradlew :app:assembleDebug
 ```
 
-The default debug APK contains both ARM ABIs. Debug builds use RelWithDebInfo for FreeRDP and its CMake dependencies. Pass `-PoptimizeDebugFreeRdp=false` to disable those optimizations when debugging native code. For an Android 9 TV x86 emulator, build with `-PandroidTvRdpDebugAbis=x86`. See the [local RDP lab](tools/rdp-lab/README.md) for a repeatable connection test and a latency measurement.
+The default debug APK contains both ARM ABIs. Debug builds use RelWithDebInfo for FreeRDP and its CMake dependencies. Pass `-PoptimizeDebugFreeRdp=false` to disable those optimizations when debugging native code. For an Android TV 7.1 or 9 x86 emulator, build with `-PandroidTvRdpDebugAbis=x86`. See the [local RDP lab](tools/rdp-lab/README.md) for a repeatable connection test and a latency measurement.
 
-The Android build uses the FreeRDP graphics pipeline and bitmap rendering. Camera and microphone requests require consent and available Android devices. Actual redirection, graphics performance, system IME behavior and remote events need testing on the target TVs.
+The Android build uses the FreeRDP graphics pipeline and bitmap rendering. The universal APK uses OpenSL ES for audio playback and recording on all Android versions. Camera and microphone requests require consent and available Android devices. Actual redirection, graphics performance, system IME behavior and remote events need testing on the target TVs.

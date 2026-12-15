@@ -22,7 +22,7 @@ release="$(lookup_release)"
 if [[ -z "$release" ]]; then
     gh release create "$tag" --target "$GITHUB_SHA" --draft --latest=false \
         --title "Android TV RDP · Release #$GITHUB_RUN_NUMBER" \
-        --notes "Android 9+ · 32-bit and 64-bit ARM. Install the universal APK over the previous version to keep saved connections. [Source](https://github.com/$GH_REPO/commit/$GITHUB_SHA) · [CI](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
+        --notes "Android 7.1+ · 32-bit and 64-bit ARM. Install the universal APK over the previous version to keep saved connections. [Source](https://github.com/$GH_REPO/commit/$GITHUB_SHA) · [CI](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
     # GitHub may briefly omit a newly created draft from the releases list.
     for delay in 1 2 4 8 16; do
         sleep "$delay"
