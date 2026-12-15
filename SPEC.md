@@ -12,7 +12,7 @@ A player on a sofa can open a saved Windows desktop, play a keyboard-controlled 
 | --- | --- |
 | Aladdin X2 Plus running Android 9.0 | API 28 installation, launcher visibility, cold start, native load, proprietary remote events and actual projector output |
 | Fire TV Cube, 3rd generation | Record Fire OS build, Android API, supported app ABIs and remote model. Verify installation, launch, focus, Back delivery and HDMI audio on stock firmware |
-| Generic Android TV | API 28 baseline regression and a current TV image for newer permission and Back behavior |
+| Generic Android TV | Android 7.1 (API 25) installation, native load, 4K session, D-pad navigation and input, API 28 regression and a current TV image for newer permission and Back behavior |
 
 Support both armeabi-v7a and arm64-v8a user spaces. Determine ABI from the OS, even on a 64-bit CPU. No dependence on touch, a phone, a physical keyboard, Google Play services, root or accessibility privileges. Installation is by sideload. The remote-only requirement starts at first launch.
 

@@ -28,18 +28,18 @@ for apk in "$@"; do
     [[ "$name" == *.apk && ! -e "$staging/signed/$name" ]]
     "$build_tools/aapt" dump badging "$apk" > "$staging/badging.txt"
     grep -Eq "^package: name='com\.stdll00\.androidtvrdp\.(debug|avc)'" "$staging/badging.txt"
-    grep -Fxq "sdkVersion:'28'" "$staging/badging.txt"
+    grep -Fxq "sdkVersion:'25'" "$staging/badging.txt"
     grep -Eq "^native-code:.*'arm64-v8a'" "$staging/badging.txt"
     grep -Eq "^native-code:.*'armeabi-v7a'" "$staging/badging.txt"
 
     "$build_tools/zipalign" -P 16 -f 4 "$apk" "$staging/aligned.apk"
     "$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias test-distribution \
-        --ks-pass "file:$password_file" --min-sdk-version 28 \
+        --ks-pass "file:$password_file" --min-sdk-version 25 \
         --v1-signing-enabled false --v2-signing-enabled true \
         --v3-signing-enabled false --v4-signing-enabled false \
         --out "$staging/signed/$name" "$staging/aligned.apk"
     "$build_tools/zipalign" -c -P 16 4 "$staging/signed/$name"
-    "$build_tools/apksigner" verify --verbose --print-certs --min-sdk-version 28 \
+    "$build_tools/apksigner" verify --verbose --print-certs --min-sdk-version 25 \
         "$staging/signed/$name" > "$staging/signature.txt"
     grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$staging/signature.txt"
     grep -Fxq 'Number of signers: 1' "$staging/signature.txt"

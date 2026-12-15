@@ -1,4 +1,4 @@
-"""Check the standalone ARM APK against Android 9 NDK stubs on Linux."""
+"""Check the standalone ARM APK against Android 7.1 NDK stubs on Linux."""
 import argparse
 from pathlib import Path
 import re
@@ -46,7 +46,9 @@ def check(apk, ndk):
             needed, exports, imports = inspect(readelf, libs.values(), machine)
             if "libsmb2.so" not in needed:
                 raise ValueError(f"{abi} missing FreeRDP shadow transport link")
-            system = toolchain / "sysroot/usr/lib" / arch / "28"
+            if "libOpenSLES.so" not in needed:
+                raise ValueError(f"{abi} missing OpenSL ES audio backend")
+            system = toolchain / "sysroot/usr/lib" / arch / "25"
             stubs = {p.name: p for p in system.glob("*.so")}
             missing = needed - libs.keys() - stubs.keys()
             if missing:
@@ -54,7 +56,7 @@ def check(apk, ndk):
             _, android, _ = inspect(readelf, [stubs[n] for n in needed - libs.keys()], machine)
             unresolved = imports - exports - android
             if unresolved:
-                raise ValueError(f"{abi} missing API 28 symbols: {sorted(unresolved)}")
+                raise ValueError(f"{abi} missing API 25 symbols: {sorted(unresolved)}")
             print(f"{abi} passed with {len(libs)} packaged libraries")
 
 

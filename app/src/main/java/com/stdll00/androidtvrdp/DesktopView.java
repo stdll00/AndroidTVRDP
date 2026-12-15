@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.util.Log;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -126,16 +127,19 @@ final class DesktopView extends View {
             drawDesktop(canvas);
             return;
         }
-        if (output == null || !output.getSurface().isValid()) {
+        // Surface has hardware canvas support since API 23. SurfaceHolder only
+        // exposes it from API 26. Drawing and surface callbacks share the UI thread.
+        Surface surface = output == null ? null : output.getSurface();
+        if (surface == null || !surface.isValid()) {
             return;
         }
-        Canvas frame = output.lockHardwareCanvas();
+        Canvas frame = surface.lockHardwareCanvas();
         if (frame != null) {
             try {
                 frame.drawColor(Color.BLACK);
                 drawDesktop(frame);
             } finally {
-                output.unlockCanvasAndPost(frame);
+                surface.unlockCanvasAndPost(frame);
             }
         }
     }

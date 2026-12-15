@@ -7,7 +7,7 @@ docker build -t androidtvrdp-lab tools/rdp-lab
 docker run --rm --name tv-rdp-scene -p 127.0.0.1:3390:3389 androidtvrdp-lab
 ```
 
-For an Android 9 TV x86 AVD, build `:app:assembleDebug` with `-PandroidTvRdpDebugAbis=x86` and install `app/build/outputs/apk/debug/app-debug.apk` using ADB. Forward the host port to the emulator.
+For an Android TV 7.1 or 9 x86 AVD, build `:app:assembleDebug` with `-PandroidTvRdpDebugAbis=x86` and install `app/build/outputs/apk/debug/app-debug.apk` using ADB. Forward the host port to the emulator.
 
 ```sh
 adb -s emulator-5556 reverse tcp:3390 tcp:3390
@@ -50,4 +50,4 @@ The unified benchmark also enables the display on the profile with both experime
 
 ## TV interface and UHD
 
-Push an `rdp-bench-unified-ui-*` tag to run the TV interface check. It captures the first launch, loads two legacy profiles on an Android 9 TV AVD, navigates the editor with remote keys and saves the 4K choice. The test opens a 3840 × 2160 Shadow desktop, checks on-screen responses to input and reads the desktop size in the session controls. The emulator output is 720p. Verify the physical panel resolution, refresh rate and input delay separately on the TV.
+Push an `rdp-bench-unified-ui-*` tag to run the TV interface check on API 25 and 28. Each job checks the running Android TV SDK level, captures the first launch, loads two legacy profiles, navigates the editor with remote keys and saves the 4K choice. The test opens a 3840 × 2160 Shadow desktop, checks on-screen responses to input and reads the desktop size in the session controls. The emulator output is 720p. Verify the physical panel resolution, refresh rate and input delay separately on the TV.

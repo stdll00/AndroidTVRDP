@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -191,7 +192,9 @@ final class TvUi {
         background.addState(PRESSED, box(0xffae8bec, WHITE, 11));
         background.addState(FOCUSED, input ? box(0xff302643, LILAC, 11) : box(LILAC, WHITE, 11));
         background.addState(DEFAULT, box(PANEL, EDGE, 11));
-        view.setDefaultFocusHighlightEnabled(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            view.setDefaultFocusHighlightEnabled(false);
+        }
         view.setStateListAnimator(null);
         view.setBackgroundTintList(null);
         view.setBackground(background);
@@ -303,7 +306,9 @@ final class TvUi {
         field.setInputType(type);
         field.setSaveEnabled(false);
         field.setSelectAllOnFocus(true);
-        field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        }
         parent.addView(field);
         gap(parent, 9);
         return field;
